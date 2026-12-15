@@ -48,22 +48,36 @@ Les choix de conception sont expliqués pas à pas dans [EXPLICATIONS.md](EXPLIC
 
 ## Installation
 
-Il faut Python 3.10 ou plus récent.
+Il faut Python 3.10 ou plus récent. Choisis les commandes de ton système.
+
+**Windows (PowerShell)**
+
+```powershell
+git clone https://github.com/Mariyalahrech/docqa.git
+cd docqa
+python -m venv .venv
+.venv\Scripts\activate
+pip install -e ".[dev]"
+$env:ANTHROPIC_API_KEY="sk-ant-..."   # ta clé, à retaper dans chaque nouveau terminal
+```
+
+Si PowerShell refuse d'activer l'environnement, lance d'abord
+`Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned`.
+
+**macOS / Linux**
 
 ```bash
 git clone https://github.com/Mariyalahrech/docqa.git
 cd docqa
 python -m venv .venv
-source .venv/bin/activate        # Windows : .venv\Scripts\activate
+source .venv/bin/activate
 pip install -e ".[dev]"
+export ANTHROPIC_API_KEY="sk-ant-..."
 ```
 
-Pour la commande `ask`, il faut une clé d'API Anthropic, créée sur
-[platform.claude.com](https://platform.claude.com) :
-
-```bash
-export ANTHROPIC_API_KEY="sk-ant-..."     # Windows PowerShell : $env:ANTHROPIC_API_KEY="sk-ant-..."
-```
+La clé d'API Anthropic se crée sur [platform.claude.com](https://platform.claude.com).
+Elle sert seulement à la commande `ask` (et `chat`) : `pytest` et `docqa search` marchent sans clé.
+Ne mets jamais ta clé dans un fichier du dépôt.
 
 ## Utilisation
 
