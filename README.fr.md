@@ -13,13 +13,13 @@ Il fonctionne **gratuitement et hors ligne** avec un modèle local (Ollama), ou 
 
 ## Fonctionnalités
 
-- **Interface web** (Streamlit) : glisse tes fichiers, pose ta question, vois la réponse, ses sources et les passages retrouvés.
+- **Interface web de conversation** (Streamlit) : glisse tes fichiers et discute ; la réponse s'écrit en direct, avec une carte par source citée (fichier, page, phrase clé).
 - **Ligne de commande** : `index`, `search`, `ask`, `chat`, `eval`.
 - Lecture des **PDF** (avec numéros de page), **Markdown** et **texte**.
 - **Recherche hybride** : TF-IDF (les mots) + embeddings (le sens), combinés par fusion des rangs (RRF).
 - **Deux moteurs de réponse** : Ollama (local, gratuit, privé) par défaut, ou Claude (API, citations natives).
 - **Évaluation chiffrée** de la recherche sur un jeu de 35 questions.
-- **26 tests unitaires** lancés automatiquement par GitHub Actions (Linux et Windows, Python 3.10 et 3.13).
+- **27 tests unitaires** lancés automatiquement par GitHub Actions (Linux et Windows, Python 3.10 et 3.13).
 
 ## Résultats de l'évaluation
 

@@ -1,6 +1,8 @@
 from types import SimpleNamespace as NS
 
-from docqa.answer import ask, build_search_results, format_answer, renumber_citations
+from contextlib import contextmanager
+
+from docqa.answer import Answer, ask, build_search_results, format_answer, renumber_citations, stream_answer
 from docqa.chunker import Chunk
 
 
@@ -30,23 +32,37 @@ def test_ask_without_passages_does_not_call_api():
     assert "aucun passage" in answer.text
 
 
+def fake_claude(response, calls=None, deltas=("Répo", "nse")):
+    @contextmanager
+    def stream(**kwargs):
+        if calls is not None:
+            calls.update(kwargs)
+        yield NS(text_stream=iter(deltas), get_final_message=lambda: response)
+
+    return NS(beta=NS(messages=NS(stream=stream)))
+
+
 def test_ask_sends_passages_and_question():
     calls = {}
-
-    def create(**kwargs):
-        calls.update(kwargs)
-        return NS(stop_reason="end_turn", content=[NS(type="text", text="Réponse", citations=[])])
-
-    client = NS(beta=NS(messages=NS(create=create)))
-    answer = ask("Quelle complexité ?", [Chunk(0, "a.md", None, "O(1)")], llm="claude", client=client)
+    response = NS(stop_reason="end_turn", content=[NS(type="text", text="Réponse", citations=[])])
+    answer = ask("Quelle complexité ?", [Chunk(0, "a.md", None, "O(1)")], llm="claude",
+                 client=fake_claude(response, calls))
     content = calls["messages"][0]["content"]
     assert content[0]["type"] == "search_result"
     assert content[-1] == {"type": "text", "text": "Quelle complexité ?"}
     assert answer.text == "Réponse"
 
 
+def test_claude_streams_text_then_final_answer():
+    response = NS(stop_reason="end_turn", content=[NS(type="text", text="Réponse", citations=[])])
+    parts = list(stream_answer("q", [Chunk(0, "a.md", None, "t")], llm="claude",
+                               client=fake_claude(response)))
+    assert parts[:2] == ["Répo", "nse"]
+    assert isinstance(parts[-1], Answer)
+
+
 def test_refusal_is_reported():
-    client = NS(beta=NS(messages=NS(create=lambda **_: NS(stop_reason="refusal", content=[]))))
+    client = fake_claude(NS(stop_reason="refusal", content=[]), deltas=())
     assert ask("q", [Chunk(0, "a.md", None, "t")], llm="claude", client=client).refused
 
 
@@ -73,9 +89,11 @@ def test_ask_ollama_sends_numbered_passages():
 
     def chat(**kwargs):
         calls.update(kwargs)
-        return NS(message=NS(content="Réponse [1]."))
+        return iter([NS(message=NS(content="Réponse ")), NS(message=NS(content="[1]."))])
 
-    answer = ask("Question ?", CHUNKS[:1], llm="ollama", client=NS(chat=chat))
+    parts = list(stream_answer("Question ?", CHUNKS[:1], llm="ollama", client=NS(chat=chat)))
+    assert parts[:2] == ["Réponse ", "[1]."]
+    answer = parts[-1]
     prompt = calls["messages"][-1]["content"]
     assert "[1] (a.pdf, p. 1)" in prompt and "Question : Question ?" in prompt
     assert answer.text == "Réponse [1]." and answer.sources == ["a.pdf, p. 1"]

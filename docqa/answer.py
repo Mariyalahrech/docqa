@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 import re
+from collections.abc import Iterator
 
 import anthropic
 import ollama
@@ -69,16 +70,28 @@ def format_answer(content_blocks) -> Answer:
 NO_PASSAGE = "Je n'ai trouvé aucun passage pertinent dans tes documents."
 
 
+def stream_answer(question: str, chunks: list[Chunk], llm: str = "ollama",
+                  model: str | None = None, client=None) -> Iterator[str | Answer]:
+    """Produit la réponse morceau par morceau (str), puis l'Answer finale avec ses sources.
+
+    L'interface web affiche les morceaux au fur et à mesure ; les citations ne sont
+    numérotées qu'à la fin, quand le texte complet est connu.
+    """
+    if not chunks:
+        yield Answer(NO_PASSAGE)
+    elif llm == "ollama":
+        yield from stream_ollama(question, chunks, model or OLLAMA_MODEL, client)
+    elif llm == "claude":
+        yield from stream_claude(question, chunks, model or CLAUDE_MODEL, client)
+    else:
+        raise ValueError(f"Moteur inconnu : {llm} (choix : ollama, claude)")
+
+
 def ask(question: str, chunks: list[Chunk], llm: str = "ollama", model: str | None = None,
         client=None) -> Answer:
     """Répond à la question avec le moteur choisi (« ollama » ou « claude »)."""
-    if not chunks:
-        return Answer(NO_PASSAGE)
-    if llm == "ollama":
-        return ask_ollama(question, chunks, model or OLLAMA_MODEL, client)
-    if llm == "claude":
-        return ask_claude(question, chunks, model or CLAUDE_MODEL, client)
-    raise ValueError(f"Moteur inconnu : {llm} (choix : ollama, claude)")
+    *_, answer = stream_answer(question, chunks, llm, model, client)
+    return answer
 
 
 # --- Moteur local : Ollama --------------------------------------------------
@@ -115,9 +128,9 @@ def renumber_citations(text: str, chunks: list[Chunk]) -> Answer:
     return Answer(new_text.strip(), sources)
 
 
-def ask_ollama(question: str, chunks: list[Chunk], model: str, client=None) -> Answer:
+def stream_ollama(question: str, chunks: list[Chunk], model: str, client=None) -> Iterator[str | Answer]:
     client = client or ollama.Client()
-    response = client.chat(
+    stream = client.chat(
         model=model,
         messages=[
             {"role": "system", "content": f"{SYSTEM_PROMPT}\n{OLLAMA_INSTRUCTIONS}"},
@@ -126,27 +139,36 @@ def ask_ollama(question: str, chunks: list[Chunk], model: str, client=None) -> A
                                         "Réponds en citant les numéros des passages entre crochets."},
         ],
         options={"temperature": 0},  # réponses stables et collées aux passages
+        stream=True,
     )
-    return renumber_citations(response.message.content, chunks)
+    pieces = []
+    for part in stream:
+        pieces.append(part.message.content)
+        yield part.message.content
+    yield renumber_citations("".join(pieces), chunks)
 
 
 # --- Moteur API : Claude ----------------------------------------------------
 
-def ask_claude(question: str, chunks: list[Chunk], model: str, client=None) -> Answer:
+def stream_claude(question: str, chunks: list[Chunk], model: str, client=None) -> Iterator[str | Answer]:
     client = client or anthropic.Anthropic()
     try:
-        response = _create_claude_message(client, question, chunks, model)
+        stream = client.beta.messages.stream(**_claude_request(question, chunks, model))
     except TypeError as error:  # le SDK n'a trouvé aucune clé ni connexion
         if "authentication" not in str(error):
             raise
         raise ValueError("clé d'API absente : définis la variable ANTHROPIC_API_KEY") from None
+    with stream as events:
+        yield from events.text_stream
+        response = events.get_final_message()
     if response.stop_reason == "refusal":
-        return Answer("La requête a été refusée par le modèle.", refused=True)
-    return format_answer(response.content)
+        yield Answer("La requête a été refusée par le modèle.", refused=True)
+    else:
+        yield format_answer(response.content)
 
 
-def _create_claude_message(client, question: str, chunks: list[Chunk], model: str):
-    return client.beta.messages.create(
+def _claude_request(question: str, chunks: list[Chunk], model: str) -> dict:
+    return dict(
         model=model,
         max_tokens=16000,
         system=SYSTEM_PROMPT,

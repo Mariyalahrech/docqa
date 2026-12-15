@@ -16,13 +16,13 @@ the models support.*
 
 ## Features
 
-- **Web interface** (Streamlit): drop your files, ask a question, see the answer, its sources and the retrieved passages.
+- **Chat web interface** (Streamlit): drop your files and chat; answers stream in live, with a source card (file, page, key sentence) for every citation.
 - **Command line**: `index`, `search`, `ask`, `chat`, `eval`.
 - Reads **PDF** (with page numbers), **Markdown** and **text** files.
 - **Hybrid retrieval**: TF-IDF (keywords) + embeddings (meaning), merged with Reciprocal Rank Fusion (RRF).
 - **Two answer engines**: Ollama (local, free, private) by default, or Claude (API, native citations).
 - **Measured retrieval quality** on a 35-question evaluation set.
-- **26 unit tests** run automatically by GitHub Actions (Linux and Windows, Python 3.10 and 3.13).
+- **27 unit tests** run automatically by GitHub Actions (Linux and Windows, Python 3.10 and 3.13).
 
 ## Evaluation results
 

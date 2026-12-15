@@ -136,12 +136,34 @@ donc l'écart est réel mais petit ; un plus grand jeu de questions serait la pr
 
 ### Étape 7 : l'interface web (`app.py`)
 
-Streamlit transforme un script Python en page web : chaque élément (`st.file_uploader`, `st.radio`,
-`st.text_input`) devient un contrôle. À chaque interaction, Streamlit **relance tout le script** du
-début. Pour ne pas recalculer l'index à chaque question, la fonction `build_index` est décorée de
-`@st.cache_resource` : si les fichiers et les réglages n'ont pas changé, Streamlit réutilise l'index
-déjà construit. Les fichiers déposés sont écrits dans un dossier temporaire, puis passent par le même
+Streamlit transforme un script Python en page web : chaque élément (`st.file_uploader`,
+`st.chat_input`...) devient un contrôle. À chaque interaction, Streamlit **relance tout le script**
+du début. Trois conséquences dans le code :
+
+- **Le cache.** Pour ne pas recalculer l'index à chaque question, `build_index` est décorée de
+  `@st.cache_resource` : si les fichiers et les réglages n'ont pas changé, l'index déjà construit
+  est réutilisé.
+- **La mémoire de la conversation.** Les variables normales disparaissent à chaque relance ;
+  l'historique est donc gardé dans `st.session_state`, un dictionnaire qui survit aux relances.
+  Chaque message est réaffiché avec `st.chat_message` (bulles de conversation).
+- **Un emplacement fixe pour l'accueil.** Streamlit associe les éléments par position ; sans
+  `st.empty()` pour le texte d'accueil, d'anciens éléments apparaissaient décalés pendant
+  qu'une réponse s'écrivait.
+
+**Réponse en direct (streaming).** Au lieu d'attendre la réponse complète (10 secondes avec un
+petit modèle local), `stream_answer` dans `answer.py` est un **générateur** : il produit le texte
+morceau par morceau (`yield`), et l'interface l'affiche au fur et à mesure. Le dernier élément
+produit est la réponse finale, avec les citations vérifiées et renumérotées, qui remplace le texte
+provisoire. La ligne de commande utilise le même générateur et garde seulement la fin :
+une seule logique pour les deux interfaces.
+
+**Cartes de sources.** Pour chaque source citée, une carte montre le fichier (et la page) et la
+phrase du passage qui partage le plus de mots avec la question et la réponse : on voit tout de
+suite d'où vient l'information, sans lire tout le passage.
+
+Les fichiers déposés sont écrits dans un dossier temporaire, puis passent par le même
 `load_folder` que la ligne de commande : le cœur du programme est partagé, seule l'interface change.
+La commande `docqa-web` lance Streamlit avec quelques options (thème, sans bouton « Deploy »).
 
 ### Étape 8 : les tests automatiques (`.github/workflows/tests.yml`)
 
@@ -173,7 +195,7 @@ dépendances (le client, le modèle d'embeddings) rend le projet facile à teste
   contexte limitée.
 - **Pourquoi une recherche hybride ?** TF-IDF est précis sur les termes exacts, les embeddings
   comprennent les reformulations. L'évaluation montre que la combinaison fait mieux que chacune seule.
-- **Comment sais-tu que ça marche ?** Les 26 tests vérifient chaque module, l'évaluation chiffre la
+- **Comment sais-tu que ça marche ?** Les 27 tests vérifient chaque module, l'évaluation chiffre la
   recherche, et les citations permettent de vérifier chaque réponse à la main.
 - **Pourquoi Ollama et Claude ?** Local : gratuit et privé, mais moins précis. API : meilleure
   qualité, mais payante et les documents sortent de la machine. Le reste du code ne change pas.
