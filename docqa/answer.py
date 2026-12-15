@@ -125,6 +125,51 @@ def ask(question: str, chunks: list[Chunk], llm: str = "ollama", model: str | No
     return answer
 
 
+# --- Reformulation des questions de suivi -----------------------------------
+
+# Consigne courte et sans exemples, choisie en la mesurant avec eval/suivis.jsonl :
+# - avec des exemples (« few-shot »), llama3.2 mélangeait les sujets quand on en change;
+# - présentée comme une « conversation », il recopiait souvent la question sans la réécrire.
+REWRITE_PROMPT = """Question précédente : {previous}
+Question de suivi : {question}
+Réécris la question de suivi pour qu'elle se comprenne sans la question précédente, \
+en remplaçant les pronoms (son, sa, il, ça) par le sujet dont on parle. \
+Si elle change de sujet, recopie-la. Réponds uniquement par la question réécrite."""
+
+
+def rewrite_question(question: str, history: list[str], llm: str = "ollama",
+                     model: str | None = None, client=None) -> str:
+    """Rend une question de suivi autonome grâce aux questions précédentes.
+
+    Exemple : après « c'est quoi le tri rapide ? », « et sa complexité ? » devient
+    « Quelle est la complexité du tri rapide ? ». Sans historique, rien n'est envoyé au modèle.
+    On ne donne que les questions, pas les réponses : avec les réponses, le petit modèle
+    recopiait des morceaux de réponse dans la question réécrite.
+    """
+    if not history:
+        return question
+    previous = " / ".join(history[-3:])  # les 3 dernières questions suffisent
+    prompt = REWRITE_PROMPT.format(previous=previous, question=question)
+    if llm == "ollama":
+        client = client or ollama.Client()
+        response = client.chat(model=model or OLLAMA_MODEL, messages=[{"role": "user", "content": prompt}],
+                               options={"temperature": 0})
+        text = response.message.content
+    elif llm == "claude":
+        client = client or anthropic.Anthropic()
+        response = client.beta.messages.create(
+            model=model or CLAUDE_MODEL, max_tokens=1000, output_config={"effort": "low"},
+            betas=["server-side-fallback-2026-07-01"], fallbacks="default",
+            messages=[{"role": "user", "content": prompt}],
+        )
+        text = "".join(b.text for b in response.content if b.type == "text")
+    else:
+        raise ValueError(f"Moteur inconnu : {llm} (choix : ollama, claude)")
+    text = re.sub(r"^\s*Réécriture\s*:", "", text.strip())
+    candidates = [line.strip().strip('"«» ').strip() for line in text.splitlines() if line.strip()]
+    return candidates[0] if candidates else question  # par prudence : la question d'origine
+
+
 # --- Moteur local : Ollama --------------------------------------------------
 
 OLLAMA_INSTRUCTIONS = """Règle obligatoire : termine chaque phrase par le numéro du passage qui la justifie,

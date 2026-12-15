@@ -7,6 +7,7 @@ Un passage est jugé pertinent s'il vient de ce fichier et contient cet extrait.
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -20,6 +21,7 @@ class Question:
     source: str
     answer_contains: str
     type: str = "autre"
+    history: tuple[str, ...] = ()  # questions précédentes, pour les questions de suivi
 
     def is_relevant(self, chunk: Chunk) -> bool:
         return chunk.source == self.source and self.answer_contains.lower() in chunk.text.lower()
@@ -35,7 +37,8 @@ class Scores:
 
 def load_questions(path: Path) -> list[Question]:
     with open(path, encoding="utf-8") as file:
-        return [Question(**json.loads(line)) for line in file if line.strip()]
+        items = [json.loads(line) for line in file if line.strip()]
+    return [Question(**{**item, "history": tuple(item.get("history", ()))}) for item in items]
 
 
 def first_relevant_rank(question: Question, results: list[Chunk]) -> int | None:
@@ -45,12 +48,17 @@ def first_relevant_rank(question: Question, results: list[Chunk]) -> int | None:
     return None
 
 
-def evaluate(retriever: Retriever, questions: list[Question], k: int = 5,
-             mode: str = "hybrid") -> dict[str, Scores]:
-    """Calcule les scores pour toutes les questions et pour chaque type de question."""
+def evaluate(retriever: Retriever, questions: list[Question], k: int = 5, mode: str = "hybrid",
+             query_for: Callable[[Question], str] | None = None) -> dict[str, Scores]:
+    """Calcule les scores pour toutes les questions et pour chaque type de question.
+
+    `query_for` choisit le texte réellement cherché (par défaut la question telle quelle) :
+    il sert à comparer les stratégies pour les questions de suivi.
+    """
+    query_for = query_for or (lambda q: q.question)
     ranks = {}
     for q in questions:
-        results = [chunk for chunk, _ in retriever.search(q.question, k, mode)]
+        results = [chunk for chunk, _ in retriever.search(query_for(q), k, mode)]
         ranks[q] = first_relevant_rank(q, results)
 
     def summarize(subset: list[Question]) -> Scores:

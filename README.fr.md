@@ -17,10 +17,11 @@ Il fonctionne **gratuitement et hors ligne** avec un modèle local (Ollama), ou 
 - **Ligne de commande** : `index`, `search`, `ask`, `chat`, `eval`.
 - Lecture des **PDF** (avec numéros de page), **Markdown** (découpé selon les titres : la citation nomme la section) et **texte**.
 - **Recherche hybride** : TF-IDF (les mots) + embeddings (le sens), combinés par fusion des rangs (RRF).
+- **Questions de suivi** : dans une conversation, une question comme « et son pire cas ? » est réécrite en question complète avant la recherche.
 - **Alerte d'invention** : signale une réponse dont les mots sont surtout absents des passages cités.
 - **Deux moteurs de réponse** : Ollama (local, gratuit, privé) par défaut, ou Claude (API, citations natives).
 - **Évaluation chiffrée** de la recherche sur un jeu de 35 questions.
-- **31 tests unitaires** lancés automatiquement par GitHub Actions (Linux et Windows, Python 3.10 et 3.13).
+- **35 tests unitaires** lancés automatiquement par GitHub Actions (Linux et Windows, Python 3.10 et 3.13).
 
 ## Résultats de l'évaluation
 
@@ -40,6 +41,23 @@ d'autres documents. Les deux méthodes « par le sens » trouvent toujours le bo
 les embeddings seuls le classent premier un peu plus souvent ici (2 questions sur 35). L'hybride reste
 le choix par défaut, car la recherche par mots est plus fiable sur les termes exacts (`LEFT JOIN`, `O(n)`).
 Pour refaire la mesure : `docqa index examples/docs` puis `docqa eval`.
+
+### Questions de suivi
+
+Dans une conversation, « et son pire cas ? » ne dit pas *de quoi* on parle. Un
+[deuxième jeu](eval/suivis.jsonl) de 30 questions (20 suivis, 10 changements de sujet) compare trois
+stratégies, recherche hybride, k = 5 :
+
+| Stratégie | Suivis : 1re position / top 5 | Changements de sujet : 1re / top 5 |
+|---|---|---|
+| Question seule | 85 % / 90 % | 100 % / 100 % |
+| Questions précédentes + question, collées | 100 % / 100 % | 80 % / 100 % |
+| Question réécrite par le modèle (par défaut) | 90 % / 90 % | 100 % / 100 % |
+
+Coller l'historique est le meilleur sur les suivis, mais entraîne l'ancien sujet dans les nouveaux.
+La réécriture (llama3.2, température 0) aide les suivis sans nuire aux changements de sujet ; avec
+les embeddings seuls, le gain est plus net (suivis en 1re position : 60 % → 90 %). Pour refaire la
+mesure : `docqa eval eval/suivis.jsonl`.
 
 ## Architecture
 
@@ -154,8 +172,10 @@ GitHub Actions les lance à chaque `git push`.
 - Les PDF scannés (images) n'ont pas de texte : il faudrait de l'OCR.
 - Le score d'appui compare des mots, pas des sens : une bonne reformulation peut avoir un score bas.
   C'est un avertissement, pas une preuve.
-- Pistes : évaluer aussi la qualité des réponses (pas seulement de la recherche), garder l'historique
-  de conversation.
+- Le modèle de 3 milliards de paramètres rate parfois la réécriture d'une question de suivi ; un plus
+  gros modèle ferait mieux.
+- Pistes : évaluer aussi la qualité des réponses (pas seulement de la recherche), reclasser les
+  passages avec un cross-encoder.
 
 ## Licence
 

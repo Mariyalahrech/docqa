@@ -113,3 +113,39 @@ def test_support_is_low_for_invented_answer():
     passages = [Chunk(0, "os.md", None, "Créer un thread coûte moins cher que créer un processus.")]
     invented = "Un fork est une opération système qui duplique le processus parent en un enfant [1]."
     assert support_score(invented, passages) < 0.4
+
+
+# --- reformulation des questions de suivi ---
+
+from docqa.answer import rewrite_question  # noqa: E402
+
+
+def test_rewrite_without_history_does_not_call_model():
+    def chat(**kwargs):
+        raise AssertionError("le modèle ne doit pas être appelé")
+
+    assert rewrite_question("Qu'est-ce qu'un tas ?", [], client=NS(chat=chat)) == "Qu'est-ce qu'un tas ?"
+
+
+def test_rewrite_sends_previous_questions_and_keeps_first_line():
+    calls = {}
+
+    def chat(**kwargs):
+        calls.update(kwargs)
+        return NS(message=NS(content='Réécriture : « Comment éviter le pire cas du tri rapide ? »\nExplication...'))
+
+    result = rewrite_question("Et son pire cas ?", ["Comment fonctionne le tri rapide ?"],
+                              client=NS(chat=chat))
+    assert result == "Comment éviter le pire cas du tri rapide ?"
+    prompt = calls["messages"][0]["content"]
+    assert "Question précédente : Comment fonctionne le tri rapide ?" in prompt
+    assert "Question de suivi : Et son pire cas ?" in prompt
+
+
+def test_rewrite_with_claude():
+    def create(**kwargs):
+        return NS(content=[NS(type="text", text="Pire cas du tri rapide ?")])
+
+    client = NS(beta=NS(messages=NS(create=create)))
+    assert rewrite_question("Et son pire cas ?", ["Tri rapide ?"], llm="claude",
+                            client=client) == "Pire cas du tri rapide ?"

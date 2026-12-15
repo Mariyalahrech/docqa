@@ -20,10 +20,11 @@ the models support.*
 - **Command line**: `index`, `search`, `ask`, `chat`, `eval`.
 - Reads **PDF** (with page numbers), **Markdown** (split by headings, so citations name the section) and **text** files.
 - **Hybrid retrieval**: TF-IDF (keywords) + embeddings (meaning), merged with Reciprocal Rank Fusion (RRF).
+- **Follow-up questions**: in a conversation, a question like "and its worst case?" is rewritten into a standalone question before searching.
 - **Hallucination warning**: flags answers whose words are mostly absent from the cited passages.
 - **Two answer engines**: Ollama (local, free, private) by default, or Claude (API, native citations).
 - **Measured retrieval quality** on a 35-question evaluation set.
-- **31 unit tests** run automatically by GitHub Actions (Linux and Windows, Python 3.10 and 3.13).
+- **35 unit tests** run automatically by GitHub Actions (Linux and Windows, Python 3.10 and 3.13).
 
 ## Evaluation results
 
@@ -43,6 +44,22 @@ Both semantic methods always find the right passage in the top 5; embeddings alo
 slightly more often here (2 questions out of 35). Hybrid stays the default because exact terms
 (`LEFT JOIN`, `O(n)`) are where keyword search is more reliable.
 To reproduce: `docqa index examples/docs`, then `docqa eval`.
+
+### Follow-up questions
+
+In a conversation, "and its worst case?" alone does not say *whose* worst case. A
+[second set](eval/suivis.jsonl) of 30 questions (20 follow-ups, 10 topic changes) compares three
+strategies, hybrid retrieval, k = 5:
+
+| Strategy | Follow-ups: 1st / top 5 | Topic changes: 1st / top 5 |
+|---|---|---|
+| Question alone | 85% / 90% | 100% / 100% |
+| Previous questions + question, concatenated | 100% / 100% | 80% / 100% |
+| Question rewritten by the model (default) | 90% / 90% | 100% / 100% |
+
+Concatenation is best on follow-ups but drags the old topic into new ones. Rewriting
+(llama3.2, temperature 0) helps follow-ups without hurting topic changes; with embeddings alone the
+gain is larger (follow-ups ranked 1st: 60% → 90%). Run `docqa eval eval/suivis.jsonl` to reproduce.
 
 ## Architecture
 
@@ -157,7 +174,8 @@ GitHub Actions runs them on every `git push`.
 - Scanned PDFs (images) contain no text: OCR would be needed.
 - The support score compares words, not meaning: a correct paraphrase can score low, and an answer
   that reuses the documents' words wrongly can score high. It is a warning, not a proof.
-- Next steps: evaluate answer quality (not only retrieval), keep conversation history.
+- The 3B model sometimes fails to rewrite a follow-up question; a larger model would do better.
+- Next steps: evaluate answer quality (not only retrieval), rerank passages with a cross-encoder.
 
 ## License
 

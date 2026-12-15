@@ -1,0 +1,30 @@
+{"question": "Et comment éviter son pire cas ?", "history": ["Comment fonctionne le tri rapide ?"], "source": "algorithmes-de-tri.md", "answer_contains": "médiane de trois", "type": "suivi"}
+{"question": "Il demande combien de mémoire en plus ?", "history": ["Qu'est-ce que le tri fusion ?"], "source": "algorithmes-de-tri.md", "answer_contains": "O(n) mémoire", "type": "suivi"}
+{"question": "Comment on le range dans un tableau ?", "history": ["C'est quoi un tas binaire ?"], "source": "structures-de-donnees.md", "answer_contains": "2i + 1", "type": "suivi"}
+{"question": "Que faire quand deux clés tombent dans la même case ?", "history": ["Comment fonctionne une table de hachage ?"], "source": "structures-de-donnees.md", "answer_contains": "chaînage", "type": "suivi"}
+{"question": "Et l'accès au k-ième élément, ça coûte combien ?", "history": ["Qu'est-ce qu'une liste chaînée ?"], "source": "structures-de-donnees.md", "answer_contains": "O(k)", "type": "suivi"}
+{"question": "Et s'il y a des poids négatifs ?", "history": ["À quoi sert l'algorithme de Dijkstra ?"], "source": "graphes.md", "answer_contains": "Bellman-Ford", "type": "suivi"}
+{"question": "Laquelle choisir s'il y a peu d'arêtes ?", "history": ["Comment représenter un graphe ?"], "source": "graphes.md", "answer_contains": "listes d'adjacence", "type": "suivi"}
+{"question": "Comment fonctionne l'algorithme de Prim ?", "history": ["Qu'est-ce qu'un arbre couvrant de poids minimum ?"], "source": "graphes.md", "answer_contains": "Prim", "type": "suivi"}
+{"question": "Que veut dire le I de ACID ?", "history": ["C'est quoi une transaction en base de données ?"], "source": "bases-de-donnees.md", "answer_contains": "isolation", "type": "suivi"}
+{"question": "Quel est son inconvénient ?", "history": ["À quoi sert un index en SQL ?"], "source": "bases-de-donnees.md", "answer_contains": "doit aussi modifier l'index", "type": "suivi"}
+{"question": "Et la troisième forme normale ?", "history": ["Qu'est-ce que la normalisation ?"], "source": "bases-de-donnees.md", "answer_contains": "dépendances transitives", "type": "suivi"}
+{"question": "Comment l'empêcher ?", "history": ["C'est quoi un interblocage ?"], "source": "systemes-exploitation.md", "answer_contains": "ordre global", "type": "suivi"}
+{"question": "Et le TLB, il sert à quoi ?", "history": ["Comment fonctionne la mémoire virtuelle ?"], "source": "systemes-exploitation.md", "answer_contains": "TLB", "type": "suivi"}
+{"question": "Pourquoi il est bon pour les systèmes interactifs ?", "history": ["Qu'est-ce que le tourniquet en ordonnancement ?"], "source": "systemes-exploitation.md", "answer_contains": "temps de réponse", "type": "suivi"}
+{"question": "Combien de temps dure la mêlée quotidienne ?", "history": ["C'est quoi Scrum ?"], "source": "genie-logiciel.md", "answer_contains": "quinze minutes", "type": "suivi"}
+{"question": "Et comment s'établit la connexion ?", "history": ["Qu'est-ce que TCP ?"], "source": "reseaux.md", "answer_contains": "SYN-ACK", "type": "suivi"}
+{"question": "Pourquoi on l'utilise pour les jeux ?", "history": ["C'est quoi UDP ?"], "source": "reseaux.md", "answer_contains": "moins de délai", "type": "suivi"}
+{"question": "Avec quoi il chiffre les échanges ?", "history": ["Que fait HTTPS ?"], "source": "reseaux.md", "answer_contains": "TLS", "type": "suivi"}
+{"question": "Pourquoi ne pas le faire sur une branche partagée ?", "history": ["Qu'est-ce que git rebase ?"], "source": "git-aide-memoire.txt", "answer_contains": "rebase", "type": "suivi"}
+{"question": "Où l'utilise-t-on souvent ?", "history": ["Qu'est-ce que le patron Observateur ?"], "source": "genie-logiciel.md", "answer_contains": "interfaces graphiques", "type": "suivi"}
+{"question": "Quelle jointure garde toutes les lignes de la table de gauche ?", "history": ["Comment fonctionne le tri rapide ?"], "source": "bases-de-donnees.md", "answer_contains": "LEFT JOIN", "type": "nouveau sujet"}
+{"question": "Comment s'établit une connexion TCP ?", "history": ["C'est quoi un tas binaire ?"], "source": "reseaux.md", "answer_contains": "SYN-ACK", "type": "nouveau sujet"}
+{"question": "Que se passe-t-il lors d'un défaut de page ?", "history": ["Qu'est-ce que Scrum ?"], "source": "systemes-exploitation.md", "answer_contains": "défaut de page", "type": "nouveau sujet"}
+{"question": "Que dit le principe de responsabilité unique ?", "history": ["À quoi sert l'algorithme de Dijkstra ?"], "source": "genie-logiciel.md", "answer_contains": "responsabilité unique", "type": "nouveau sujet"}
+{"question": "Comment créer une nouvelle branche avec git ?", "history": ["Qu'est-ce que la normalisation ?"], "source": "git-aide-memoire.txt", "answer_contains": "git branch", "type": "nouveau sujet"}
+{"question": "Quelle est la complexité du tri par dénombrement ?", "history": ["C'est quoi UDP ?"], "source": "algorithmes-de-tri.md", "answer_contains": "O(n + k)", "type": "nouveau sujet"}
+{"question": "Comment fonctionne le parcours en largeur ?", "history": ["Qu'est-ce qu'un interblocage ?"], "source": "graphes.md", "answer_contains": "file", "type": "nouveau sujet"}
+{"question": "Qu'est-ce qu'une pile ?", "history": ["Que fait HTTPS ?"], "source": "structures-de-donnees.md", "answer_contains": "LIFO", "type": "nouveau sujet"}
+{"question": "Que signifie le code HTTP 500 ?", "history": ["Qu'est-ce que le patron Singleton ?"], "source": "reseaux.md", "answer_contains": "500", "type": "nouveau sujet"}
+{"question": "Qu'est-ce que la deuxième forme normale ?", "history": ["Comment fonctionne une table de hachage ?"], "source": "bases-de-donnees.md", "answer_contains": "deuxième forme normale", "type": "nouveau sujet"}

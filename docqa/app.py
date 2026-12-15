@@ -9,7 +9,7 @@ from pathlib import Path
 import ollama
 import streamlit as st
 
-from docqa.answer import LOW_SUPPORT, Answer, stream_answer, support_score
+from docqa.answer import LOW_SUPPORT, Answer, rewrite_question, stream_answer, support_score
 from docqa.chunker import Chunk, chunk_pages
 from docqa.loader import SUPPORTED_EXTENSIONS, load_folder
 from docqa.retriever import DEFAULT_EMBED_MODEL, MODES, Retriever
@@ -91,7 +91,9 @@ def show_message(message: dict) -> None:
     with st.chat_message(message["role"]):
         st.markdown(message["text"])
         if message["role"] == "assistant":
-            show_sources(message["answer"], message["passages"], message["question"])
+            if message["standalone"] != message["question"]:
+                st.caption(f":material/manage_search: Question comprise comme : « {message['standalone']} »")
+            show_sources(message["answer"], message["passages"], message["standalone"])
 
 
 st.set_page_config(page_title="docqa", page_icon=":material/menu_book:", layout="centered")
@@ -154,13 +156,16 @@ if question := st.chat_input("Pose ta question..."):
     st.session_state.messages.append(user_message)
     show_message(user_message)
 
-    passages = [c for c, _ in retriever.search(question, k, mode if use_embeddings else "tfidf")]
     with st.chat_message("assistant"):
         placeholder = st.empty()
         placeholder.caption(":material/search: Recherche dans tes documents...")
         text, answer = "", None
         try:
-            for part in stream_answer(question, passages, llm=llm):
+            # question de suivi (« et sa complexité ? ») -> question autonome, grâce à l'historique
+            history = [m["text"] for m in st.session_state.messages[:-1] if m["role"] == "user"]
+            standalone = rewrite_question(question, history, llm=llm)
+            passages = [c for c, _ in retriever.search(standalone, k, mode if use_embeddings else "tfidf")]
+            for part in stream_answer(standalone, passages, llm=llm):
                 if isinstance(part, Answer):
                     answer = part
                 else:  # un morceau de texte : on l'affiche tout de suite
@@ -178,8 +183,10 @@ if question := st.chat_input("Pose ta question..."):
             st.stop()
         # texte final : citations vérifiées et renumérotées
         placeholder.markdown(answer.text)
-        show_sources(answer, passages, question)
+        if standalone != question:
+            st.caption(f":material/manage_search: Question comprise comme : « {standalone} »")
+        show_sources(answer, passages, standalone)
     st.session_state.messages.append(
         {"role": "assistant", "text": answer.text, "answer": answer, "passages": passages,
-         "question": question}
+         "question": question, "standalone": standalone}
     )

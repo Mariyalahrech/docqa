@@ -189,7 +189,31 @@ Les fichiers déposés sont écrits dans un dossier temporaire, puis passent par
 `load_folder` que la ligne de commande : le cœur du programme est partagé, seule l'interface change.
 La commande `docqa-web` lance Streamlit avec quelques options (thème, sans bouton « Deploy »).
 
-### Étape 8 : les tests automatiques (`.github/workflows/tests.yml`)
+### Étape 8 : les questions de suivi (`rewrite_question` dans `answer.py`)
+
+**Le problème.** Dans une conversation, on demande « Comment fonctionne le tri rapide ? », puis
+« Et comment éviter son pire cas ? ». La deuxième question, seule, ne contient pas « tri rapide » :
+la recherche ne sait pas de quoi on parle et peut ramener le mauvais passage.
+
+**Trois idées, mesurées.** On a écrit un deuxième jeu d'évaluation (`eval/suivis.jsonl`) : 20 questions
+de suivi et 10 questions qui changent de sujet, chacune avec les questions d'avant.
+1. *Question seule* : la référence. Suivis bien classés : 85 %.
+2. *Coller les questions précédentes devant* : 100 % sur les suivis, mais quand on change de sujet,
+   l'ancien sujet pollue la recherche (80 %, et 40 % avec les embeddings seuls).
+3. *Demander au modèle de réécrire la question* pour qu'elle se comprenne seule : « Comment éviter le
+   pire cas du tri rapide ? ». 90 % sur les suivis, et aucune perte quand on change de sujet. C'est
+   le choix par défaut, car changer de sujet est fréquent dans une vraie conversation.
+
+**Ce que les essais ont appris** (et qu'on peut raconter en entrevue) :
+- avec des exemples dans la consigne (*few-shot*), le petit modèle mélangeait les sujets ;
+- en lui donnant aussi les réponses précédentes, il recopiait des morceaux de réponse dans la question ;
+- en présentant l'historique comme une « conversation », il recopiait souvent la question sans la
+  changer. La consigne finale est courte : « Question précédente : … / Question de suivi : … ».
+
+On ne garde que les 3 dernières questions, et sans historique le modèle n'est pas appelé du tout.
+Dans l'interface, la question comprise s'affiche sous la tienne quand elle a été réécrite.
+
+### Étape 9 : les tests automatiques (`.github/workflows/tests.yml`)
 
 GitHub Actions lit ce fichier et, à chaque `git push`, démarre des machines virtuelles qui installent
 le projet et lancent `pytest`. On teste 4 combinaisons (Linux et Windows, Python 3.10 et 3.13) : un bogue
@@ -204,11 +228,12 @@ montre que les tests passent.
   d'embeddings** (un axe par sujet), on vérifie que la recherche par le sens trouve un synonyme que
   TF-IDF rate, que la fusion RRF favorise l'accord entre les deux classements, et que les embeddings
   sont bien sauvegardés puis rechargés.
-- `test_evaluate.py` : le calcul de hit@1, hit@k et MRR sur un petit cas calculé à la main.
+- `test_evaluate.py` : le calcul de hit@1, hit@k et MRR sur un petit cas calculé à la main, et
+  l'évaluation d'une question de suivi avec une requête modifiée.
 - `test_answer.py` : on remplace Ollama et l'API par un **faux client** qui enregistre ce qu'on lui
   envoie. On vérifie le format envoyé, le streaming, la numérotation des sources (y compris le retrait des
-  numéros inventés) et le score d'appui (haut pour une réponse tirée des passages, bas pour une
-  réponse inventée), sans réseau ni coût.
+  numéros inventés) le score d'appui (haut pour une réponse tirée des passages, bas pour une
+  réponse inventée) et la réécriture des questions de suivi, sans réseau ni coût.
 
 Séparer la recherche (testable localement) de la génération (appel à un modèle) et injecter les
 dépendances (le client, le modèle d'embeddings) rend le projet facile à tester : c'est un bon point
@@ -221,9 +246,12 @@ dépendances (le client, le modèle d'embeddings) rend le projet facile à teste
   contexte limitée.
 - **Pourquoi une recherche hybride ?** TF-IDF est précis sur les termes exacts, les embeddings
   comprennent les reformulations. L'évaluation montre que la combinaison fait mieux que chacune seule.
-- **Comment sais-tu que ça marche ?** Les 31 tests vérifient chaque module, l'évaluation chiffre la
+- **Comment gères-tu les questions de suivi ?** On réécrit la question avec le modèle avant la
+  recherche. J'ai comparé trois stratégies sur 30 questions : coller l'historique était meilleur sur
+  les suivis mais cassait les changements de sujet, la réécriture est le meilleur compromis.
+- **Comment sais-tu que ça marche ?** Les 35 tests vérifient chaque module, l'évaluation chiffre la
   recherche, et les citations permettent de vérifier chaque réponse à la main.
 - **Pourquoi Ollama et Claude ?** Local : gratuit et privé, mais moins précis. API : meilleure
   qualité, mais payante et les documents sortent de la machine. Le reste du code ne change pas.
 - **Qu'est-ce que tu améliorerais ?** Un jeu d'évaluation plus grand et l'évaluation des réponses
-  elles-mêmes, l'OCR pour les PDF scannés, un découpage qui suit les titres, l'historique de conversation.
+  elles-mêmes, l'OCR pour les PDF scannés, le reclassement des passages (*reranking*), un plus gros modèle pour la réécriture.

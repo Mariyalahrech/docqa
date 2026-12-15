@@ -9,7 +9,7 @@ from pathlib import Path
 import anthropic
 import ollama
 
-from .answer import LOW_SUPPORT, ask, support_score
+from .answer import LOW_SUPPORT, ask, rewrite_question, support_score
 from .chunker import chunk_pages
 from .evaluate import evaluate, load_questions
 from .loader import load_folder
@@ -54,6 +54,7 @@ def cmd_ask(args) -> None:
 
 def cmd_chat(args) -> None:
     retriever = Retriever.load(args.index)
+    history: list[str] = []
     print("Pose ta question (ligne vide ou Ctrl+C pour quitter).")
     while True:
         try:
@@ -62,7 +63,11 @@ def cmd_chat(args) -> None:
             break
         if not question:
             break
-        answer_once(retriever, question, args)
+        standalone = rewrite_question(question, history, args.llm, args.model)
+        if standalone != question:
+            print(f"(recherche : « {standalone} »)")
+        answer_once(retriever, standalone, args)
+        history.append(question)
 
 
 def cmd_eval(args) -> None:
@@ -70,10 +75,25 @@ def cmd_eval(args) -> None:
     questions = load_questions(Path(args.questions))
     modes = MODES if retriever.has_embeddings else ("tfidf",)
     print(f"{len(questions)} questions, {len(retriever.chunks)} passages, k = {args.k}\n")
-    print(f"{'mode':<11} {'questions':<16} {'hit@1':>6} {'hit@' + str(args.k):>6} {'MRR':>6}")
+
+    # Questions de suivi : on compare trois façons de construire le texte cherché.
+    strategies = {"": None}
+    if any(q.history for q in questions):
+        print("Reformulation des questions de suivi avec le modèle...")
+        rewritten = {q: rewrite_question(q.question, list(q.history), args.llm, args.model)
+                     for q in questions}
+        strategies = {
+            "seule": lambda q: q.question,
+            "concaténée": lambda q: " ".join([*q.history, q.question]),
+            "reformulée": lambda q: rewritten[q],
+        }
+
+    print(f"{'mode':<11} {'stratégie':<11} {'questions':<19} {'hit@1':>6} {'hit@' + str(args.k):>6} {'MRR':>6}")
     for mode in modes:
-        for group, s in evaluate(retriever, questions, args.k, mode).items():
-            print(f"{mode:<11} {group + f' ({s.count})':<16} {s.hit_at_1:>6.0%} {s.hit_at_k:>6.0%} {s.mrr:>6.2f}")
+        for name, query_for in strategies.items():
+            for group, s in evaluate(retriever, questions, args.k, mode, query_for).items():
+                print(f"{mode:<11} {name:<11} {group + f' ({s.count})':<19} "
+                      f"{s.hit_at_1:>6.0%} {s.hit_at_k:>6.0%} {s.mrr:>6.2f}")
 
 
 def main(argv: list[str] | None = None) -> None:

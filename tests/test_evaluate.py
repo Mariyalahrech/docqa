@@ -32,3 +32,13 @@ def test_evaluate_computes_scores_by_type():
     assert report["toutes"].hit_at_1 == 2 / 3
     assert report["lexicale"].mrr == 1.0
     assert report["paraphrase"].hit_at_k == 0.0
+
+
+def test_evaluate_uses_rewritten_query():
+    follow_up = Question("et avec un tas ?", "tri.md", "n log n", "suivi",
+                         history=("Le tri fusion demande-t-il de la mémoire ?",))
+    alone = evaluate(Retriever(CHUNKS), [follow_up], k=1, mode="tfidf")
+    with_history = evaluate(Retriever(CHUNKS), [follow_up], k=1, mode="tfidf",
+                            query_for=lambda q: " ".join([*q.history, q.question]))
+    assert alone["suivi"].hit_at_1 == 0.0
+    assert with_history["suivi"].hit_at_1 == 1.0
