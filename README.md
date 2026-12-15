@@ -23,17 +23,17 @@ des articles scientifiques : n'importe quel ensemble de documents.
 - Lecture des **PDF** (avec numéros de page), **Markdown** et **texte**, dans un dossier et ses sous-dossiers.
 - Découpage en passages qui se chevauchent, pour ne pas couper une idée en deux.
 - Recherche **TF-IDF** locale (scikit-learn) : rapide, gratuite, sans GPU ni base vectorielle.
-- Réponse générée par **Claude** (API Anthropic) avec **citations natives** : chaque phrase est reliée au passage qui la justifie.
+- Réponse générée au choix par un **modèle local gratuit** (Ollama, par défaut) ou par **Claude** (API Anthropic, citations natives) : chaque phrase est reliée au passage qui la justifie.
 - Si la réponse n'est pas dans les documents, l'assistant le dit au lieu d'inventer.
 - Commande `search` pour inspecter la recherche **sans appel à l'API**.
-- 15 tests unitaires (pytest), sans réseau.
+- 18 tests unitaires (pytest), sans réseau.
 
 ## Architecture
 
 ```
- dossier/ ──► loader ──► chunker ──► retriever (TF-IDF) ──► answer (Claude) ──► réponse + sources
-           PDF/MD/TXT   passages      top-k passages         blocs search_result
-           → pages      de ~800 car.  les plus proches       avec citations
+ dossier/ ──► loader ──► chunker ──► retriever (TF-IDF) ──► answer (Ollama/Claude) ──► réponse + sources
+           PDF/MD/TXT   passages      top-k passages         passages numérotés
+           → pages      de ~800 car.  les plus proches       + citations [n]
 ```
 
 | Fichier | Rôle |
@@ -41,7 +41,7 @@ des articles scientifiques : n'importe quel ensemble de documents.
 | `docqa/loader.py` | Lit les fichiers et les transforme en pages de texte |
 | `docqa/chunker.py` | Coupe les pages en passages qui se chevauchent |
 | `docqa/retriever.py` | Indexe les passages et trouve les plus pertinents (TF-IDF + similarité cosinus) |
-| `docqa/answer.py` | Envoie les passages à Claude et formate la réponse avec ses sources |
+| `docqa/answer.py` | Envoie les passages au modèle (Ollama ou Claude) et formate la réponse avec ses sources |
 | `docqa/cli.py` | Commandes `index`, `search`, `ask`, `chat` |
 
 Les choix de conception sont expliqués pas à pas dans [EXPLICATIONS.md](EXPLICATIONS.md).
@@ -58,7 +58,7 @@ cd docqa
 python -m venv .venv
 .venv\Scripts\activate
 pip install -e ".[dev]"
-$env:ANTHROPIC_API_KEY="sk-ant-..."   # ta clé, à retaper dans chaque nouveau terminal
+$env:ANTHROPIC_API_KEY="sk-ant-..."   # seulement pour --llm claude : remplace par ta vraie clé
 ```
 
 Si PowerShell refuse d'activer l'environnement, lance d'abord
@@ -72,12 +72,25 @@ cd docqa
 python -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
-export ANTHROPIC_API_KEY="sk-ant-..."
+export ANTHROPIC_API_KEY="sk-ant-..."     # seulement pour --llm claude
 ```
 
-La clé d'API Anthropic se crée sur [platform.claude.com](https://platform.claude.com).
-Elle sert seulement à la commande `ask` (et `chat`) : `pytest` et `docqa search` marchent sans clé.
-Ne mets jamais ta clé dans un fichier du dépôt.
+### Choisir le moteur de réponse
+
+**Option gratuite (par défaut) : Ollama, un modèle qui tourne sur ton ordinateur.**
+
+1. Installe Ollama depuis [ollama.com/download](https://ollama.com/download) et lance-le.
+2. Télécharge un modèle (environ 2 Go, une seule fois) : `ollama pull llama3.2`
+3. C'est tout : `docqa ask "..."` l'utilise automatiquement.
+
+Il faut environ 8 Go de RAM. Un autre modèle se choisit avec `--model`, par exemple
+`docqa --model qwen2.5:7b ask "..."` (meilleur en français, mais plus lourd).
+
+**Option API : Claude** (payant à l'usage, réponses de meilleure qualité). Crée une clé sur
+[platform.claude.com](https://platform.claude.com), définis `ANTHROPIC_API_KEY` (lignes plus haut),
+puis ajoute `--llm claude` : `docqa --llm claude ask "..."`. Ne mets jamais ta clé dans un fichier du dépôt.
+
+`pytest` et `docqa search` marchent sans aucun des deux.
 
 ## Utilisation
 
@@ -88,14 +101,17 @@ docqa index examples/docs
 # 2. Voir les passages trouvés, sans appeler l'API
 docqa search "complexité d'un tas binaire"
 
-# 3. Poser une question
+# 3. Poser une question (modèle local Ollama)
 docqa ask "Quelle est la complexité d'insertion dans un tas ?"
+
+# ... ou avec Claude
+docqa --llm claude ask "Quelle est la complexité d'insertion dans un tas ?"
 
 # 4. Mode conversation
 docqa chat
 ```
 
-Options utiles : `-k 8` pour donner plus de passages à Claude, `--chunk-size` et
+Options utiles : `-k 8` pour donner plus de passages au modèle, `--chunk-size` et
 `--overlap` à l'indexation, `--index chemin.json` pour garder plusieurs index.
 
 ## Tests

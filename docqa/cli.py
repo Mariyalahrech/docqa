@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 import anthropic
+import ollama
 
 from .answer import ask
 from .chunker import chunk_pages
@@ -29,9 +30,9 @@ def cmd_search(args) -> None:
         print(f"\n[{score:.2f}] {chunk.label}\n  {chunk.text[:300]}...")
 
 
-def answer_once(retriever: Retriever, question: str, k: int) -> None:
-    chunks = [c for c, _ in retriever.search(question, k)]
-    result = ask(question, chunks)
+def answer_once(retriever: Retriever, question: str, args) -> None:
+    chunks = [c for c, _ in retriever.search(question, args.k)]
+    result = ask(question, chunks, llm=args.llm, model=args.model)
     print(f"\n{result.text}\n")
     if result.sources:
         print("Sources :")
@@ -40,7 +41,7 @@ def answer_once(retriever: Retriever, question: str, k: int) -> None:
 
 
 def cmd_ask(args) -> None:
-    answer_once(Retriever.load(args.index), args.question, args.k)
+    answer_once(Retriever.load(args.index), args.question, args)
 
 
 def cmd_chat(args) -> None:
@@ -53,12 +54,15 @@ def cmd_chat(args) -> None:
             break
         if not question:
             break
-        answer_once(retriever, question, args.k)
+        answer_once(retriever, question, args)
 
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="docqa", description="Pose des questions à tes documents.")
     parser.add_argument("--index", type=Path, default=DEFAULT_INDEX, help="fichier d'index")
+    parser.add_argument("--llm", choices=["ollama", "claude"], default="ollama",
+                        help="moteur de réponse : ollama (local, gratuit) ou claude (API payante)")
+    parser.add_argument("--model", help="nom du modèle (par défaut : llama3.2 ou claude-opus-5-5)")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p = sub.add_parser("index", help="indexer un dossier de PDF / Markdown / texte")
@@ -85,6 +89,12 @@ def main(argv: list[str] | None = None) -> None:
         args.func(args)
     except (FileNotFoundError, ValueError) as error:
         sys.exit(f"Erreur : {error}")
+    except ConnectionError:
+        sys.exit("Erreur : Ollama ne répond pas. Est-il installé et lancé ? Voir le README.")
+    except ollama.ResponseError as error:
+        if error.status_code == 404:
+            sys.exit(f"Erreur : modèle absent. Télécharge-le avec : ollama pull {args.model or 'llama3.2'}")
+        sys.exit(f"Erreur d'Ollama : {error.error}")
     except anthropic.AuthenticationError:
         sys.exit("Erreur : clé d'API absente ou invalide. Voir la section Installation du README.")
     except anthropic.APIConnectionError:

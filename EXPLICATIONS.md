@@ -67,36 +67,45 @@ Recalculer TF-IDF au chargement prend moins d'une seconde, donc on ne sauvegarde
 
 ### Étape 4 : générer la réponse avec sources (`answer.py`)
 
-On envoie à Claude les passages trouvés, puis la question. Chaque passage est envoyé comme un
-bloc `search_result` de l'API Anthropic, avec les citations activées. Claude renvoie sa
-réponse découpée en morceaux, et chaque morceau indique quel passage le justifie.
-Le programme numérote ces sources ([1], [2]...) et les affiche sous la réponse.
+On envoie au modèle de langage les passages trouvés, puis la question. Deux moteurs au choix :
 
-**Pourquoi les citations natives plutôt que « cite tes sources » dans le prompt ?** Avec un
-simple prompt, le modèle peut inventer une référence. Ici, chaque citation pointe vers un
-passage réellement envoyé : on peut vérifier.
+**Ollama (par défaut, gratuit).** Ollama fait tourner un modèle open source (Llama 3.2 par défaut)
+directement sur ton ordinateur : pas de compte, pas de frais, et tes documents ne quittent pas
+ta machine. On numérote les passages `[1]`, `[2]`... et on demande au modèle d'écrire le numéro du
+passage après chaque phrase. Ensuite, le programme **vérifie** ces numéros : il retire ceux qui ne
+correspondent à aucun passage (un petit modèle peut en inventer), fusionne les doublons
+(deux passages de la même page) et renumérote les sources dans l'ordre où elles apparaissent.
+`temperature: 0` rend les réponses stables : le modèle choisit toujours les mots les plus probables
+au lieu d'improviser.
 
-Le *prompt système* demande de répondre seulement à partir des documents, et de dire
-clairement quand la réponse n'y est pas. C'est la principale protection contre les
-« hallucinations ».
+**Claude (API payante, `--llm claude`).** Chaque passage est envoyé comme un bloc `search_result`,
+avec les citations activées. Claude renvoie sa réponse découpée en morceaux, et chaque morceau
+indique quel passage le justifie. Ces citations sont produites par l'API elle-même : elles pointent
+toujours vers un passage réellement envoyé. Réglages : `effort: low` (des questions-réponses
+n'ont pas besoin d'un long raisonnement) et un modèle de repli si un filtre de sécurité refuse la requête.
 
-Autres réglages : `effort: low` (des questions-réponses n'ont pas besoin d'un long raisonnement,
-c'est plus rapide et moins cher) et un modèle de repli si un filtre de sécurité refuse la requête.
+**Pourquoi deux moteurs ?** Le reste du programme (lecture, découpage, recherche) ne change pas :
+seule la fonction `ask` choisit le moteur. C'est un bon exemple de conception modulaire à expliquer
+en entrevue, avec le compromis : local = gratuit et privé, mais moins précis ; API = meilleure qualité,
+mais payant et les documents sont envoyés à un service externe.
+
+Dans les deux cas, le *prompt système* demande de répondre seulement à partir des documents, et de
+dire clairement quand la réponse n'y est pas. C'est la principale protection contre les « hallucinations ».
 
 ### Étape 5 : l'interface (`cli.py`)
 
 Quatre commandes avec `argparse` : `index`, `search`, `ask`, `chat`. La commande `search`
 montre ce que la recherche a trouvé sans appeler l'API : c'est l'outil pour déboguer
-(si la réponse est mauvaise, est-ce la recherche ou la génération ?). Les erreurs connues
-(index absent, clé d'API invalide, réseau) donnent un message clair au lieu d'une trace Python.
+(si la réponse est mauvaise, est-ce la recherche ou la génération ?). L'option `--llm` choisit le moteur.
+Les erreurs connues (index absent, Ollama non lancé, modèle non téléchargé, clé d'API invalide) donnent un message clair au lieu d'une trace Python.
 
 ## 4. Les tests (`tests/`)
 
 - `test_chunker.py` : la taille des passages, le chevauchement, aucun mot perdu.
 - `test_retriever.py` : la recherche trouve le bon passage dans les exemples, même sans accents,
   et rien pour une question sans rapport.
-- `test_answer.py` : on remplace l'API par un **faux client** qui enregistre ce qu'on lui envoie.
-  On vérifie le format envoyé et la numérotation des sources, sans réseau ni coût.
+- `test_answer.py` : on remplace Ollama et l'API par un **faux client** qui enregistre ce qu'on lui envoie.
+  On vérifie le format envoyé et la numérotation des sources (y compris le retrait des numéros inventés), sans réseau ni coût.
 
 Séparer la recherche (testable localement) de la génération (appel externe) rend le projet
 facile à tester : c'est un bon point à mentionner en entrevue.
