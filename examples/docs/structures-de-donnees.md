@@ -22,3 +22,16 @@ Un tas binaire est un arbre complet où chaque parent est plus petit que ses enf
 Il se stocke dans un tableau : les enfants de l'indice i sont aux indices 2i + 1 et 2i + 2.
 Insérer ou retirer le minimum coûte O(log n). Les tas servent à implémenter les files de
 priorité, par exemple dans l'algorithme de Dijkstra.
+
+## Piles et files
+
+Une pile suit le principe dernier entré, premier sorti (LIFO) : on empile et on dépile au sommet.
+Elle sert à gérer les appels de fonctions et à évaluer des expressions. Une file suit le principe
+premier entré, premier sorti (FIFO) : on ajoute à la fin et on retire au début, comme une file
+d'attente. Les deux opérations se font en O(1).
+
+## Listes chaînées
+
+Une liste chaînée relie des nœuds par des pointeurs. Insérer ou supprimer un nœud dont on connaît la
+position coûte O(1), mais accéder au k-ième élément coûte O(k), contrairement au tableau qui offre un
+accès direct en O(1). Une liste doublement chaînée garde aussi un pointeur vers le nœud précédent.

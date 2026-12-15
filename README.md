@@ -1,48 +1,58 @@
 # docqa — pose des questions à tes documents
 
-`docqa` est un assistant RAG (*Retrieval-Augmented Generation*) en ligne de commande.
-Tu lui donnes un dossier de PDF, de notes Markdown ou de fichiers texte, puis tu poses
-des questions en langage naturel. Il répond **uniquement à partir de tes documents** et
-**cite la source exacte** (fichier et page) de chaque affirmation. Exemple de sortie :
+[![tests](https://github.com/Mariyalahrech/docqa/actions/workflows/tests.yml/badge.svg)](https://github.com/Mariyalahrech/docqa/actions/workflows/tests.yml)
 
-```text
-$ docqa ask "Comment gérer les collisions dans une table de hachage ?"
+`docqa` est un assistant RAG (*Retrieval-Augmented Generation*). Tu lui donnes des PDF, des notes
+Markdown ou des fichiers texte, puis tu poses des questions en langage naturel. Il répond
+**uniquement à partir de tes documents** et **cite la source** (fichier et page) de chaque affirmation.
+Il fonctionne **gratuitement et hors ligne** avec un modèle local (Ollama), ou avec l'API Claude.
 
-Les collisions se gèrent par chaînage, avec une liste par case, ou par adressage
-ouvert : sondage linéaire, quadratique ou double hachage[1].
-
-Sources :
-  [1] structures-de-donnees.md
-```
-
-Ça marche pour des notes de cours, de la documentation technique, des contrats,
-des articles scientifiques : n'importe quel ensemble de documents.
+![Interface web de docqa](docs/demo.png)
 
 ## Fonctionnalités
 
-- Lecture des **PDF** (avec numéros de page), **Markdown** et **texte**, dans un dossier et ses sous-dossiers.
-- Découpage en passages qui se chevauchent, pour ne pas couper une idée en deux.
-- Recherche **TF-IDF** locale (scikit-learn) : rapide, gratuite, sans GPU ni base vectorielle.
-- Réponse générée au choix par un **modèle local gratuit** (Ollama, par défaut) ou par **Claude** (API Anthropic, citations natives) : chaque phrase est reliée au passage qui la justifie.
-- Si la réponse n'est pas dans les documents, l'assistant le dit au lieu d'inventer.
-- Commande `search` pour inspecter la recherche **sans appel à l'API**.
-- 18 tests unitaires (pytest), sans réseau.
+- **Interface web** (Streamlit) : glisse tes fichiers, pose ta question, vois la réponse, ses sources et les passages retrouvés.
+- **Ligne de commande** : `index`, `search`, `ask`, `chat`, `eval`.
+- Lecture des **PDF** (avec numéros de page), **Markdown** et **texte**.
+- **Recherche hybride** : TF-IDF (les mots) + embeddings (le sens), combinés par fusion des rangs (RRF).
+- **Deux moteurs de réponse** : Ollama (local, gratuit, privé) par défaut, ou Claude (API, citations natives).
+- **Évaluation chiffrée** de la recherche sur un jeu de 35 questions.
+- **26 tests unitaires** lancés automatiquement par GitHub Actions (Linux et Windows, Python 3.10 et 3.13).
+
+## Résultats de l'évaluation
+
+Pour chaque question du [jeu d'évaluation](eval/questions.jsonl), on vérifie si la recherche retrouve
+le passage qui contient la réponse (24 passages, 8 fichiers de notes de cours d'exemple, k = 5) :
+
+| Recherche | Bon passage en 1re position | Bon passage dans le top 5 | MRR |
+|---|---|---|---|
+| TF-IDF (mots) | 83 % | 97 % | 0,89 |
+| Embeddings seuls (sens) | 77 % | 97 % | 0,86 |
+| **Hybride (RRF)** | **86 %** | **100 %** | **0,92** |
+
+Modèle d'embeddings : `embeddinggemma` via Ollama. Le MRR (*mean reciprocal rank*) vaut 1 si le bon
+passage est toujours premier, 0,5 s'il est toujours deuxième. Le jeu de questions est petit et écrit
+à la main : ces chiffres servent à comparer les méthodes entre elles, pas à prédire la qualité sur
+d'autres documents. Pour refaire la mesure : `docqa index examples/docs` puis `docqa eval`.
 
 ## Architecture
 
-```
- dossier/ ──► loader ──► chunker ──► retriever (TF-IDF) ──► answer (Ollama/Claude) ──► réponse + sources
-           PDF/MD/TXT   passages      top-k passages         passages numérotés
-           → pages      de ~800 car.  les plus proches       + citations [n]
+```text
+ fichiers ─► loader ─► chunker ─► retriever ─────────────────► answer ─────────► réponse + sources
+           PDF/MD/TXT  passages   TF-IDF  ┐                    Ollama (local)
+           → pages     ~800 car.          ├─ fusion RRF ─► top k   ou Claude (API)
+                       chevauchants  embeddings ┘
 ```
 
 | Fichier | Rôle |
 |---|---|
 | `docqa/loader.py` | Lit les fichiers et les transforme en pages de texte |
 | `docqa/chunker.py` | Coupe les pages en passages qui se chevauchent |
-| `docqa/retriever.py` | Indexe les passages et trouve les plus pertinents (TF-IDF + similarité cosinus) |
-| `docqa/answer.py` | Envoie les passages au modèle (Ollama ou Claude) et formate la réponse avec ses sources |
-| `docqa/cli.py` | Commandes `index`, `search`, `ask`, `chat` |
+| `docqa/retriever.py` | Recherche TF-IDF, par embeddings ou hybride, et sauvegarde de l'index |
+| `docqa/answer.py` | Envoie les passages au modèle (Ollama ou Claude) et vérifie les citations |
+| `docqa/evaluate.py` | Mesure la qualité de la recherche (hit@1, hit@k, MRR) |
+| `docqa/cli.py` | Ligne de commande |
+| `docqa/app.py` | Interface web Streamlit |
 
 Les choix de conception sont expliqués pas à pas dans [EXPLICATIONS.md](EXPLICATIONS.md).
 
@@ -58,7 +68,6 @@ cd docqa
 python -m venv .venv
 .venv\Scripts\activate
 pip install -e ".[dev]"
-$env:ANTHROPIC_API_KEY="sk-ant-..."   # seulement pour --llm claude : remplace par ta vraie clé
 ```
 
 Si PowerShell refuse d'activer l'environnement, lance d'abord
@@ -72,47 +81,56 @@ cd docqa
 python -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
-export ANTHROPIC_API_KEY="sk-ant-..."     # seulement pour --llm claude
 ```
 
-### Choisir le moteur de réponse
-
-**Option gratuite (par défaut) : Ollama, un modèle qui tourne sur ton ordinateur.**
+### Modèles locaux (gratuit, par défaut)
 
 1. Installe Ollama depuis [ollama.com/download](https://ollama.com/download) et lance-le.
-2. Télécharge un modèle (environ 2 Go, une seule fois) : `ollama pull llama3.2`
-3. C'est tout : `docqa ask "..."` l'utilise automatiquement.
+2. Télécharge les deux modèles (une seule fois, environ 2,6 Go en tout) :
 
-Il faut environ 8 Go de RAM. Un autre modèle se choisit avec `--model`, par exemple
-`docqa --model qwen2.5:7b ask "..."` (meilleur en français, mais plus lourd).
+```bash
+ollama pull llama3.2          # rédige les réponses
+ollama pull embeddinggemma    # calcule les embeddings pour la recherche par le sens
+```
 
-**Option API : Claude** (payant à l'usage, réponses de meilleure qualité). Crée une clé sur
-[platform.claude.com](https://platform.claude.com), définis `ANTHROPIC_API_KEY` (lignes plus haut),
-puis ajoute `--llm claude` : `docqa --llm claude ask "..."`. Ne mets jamais ta clé dans un fichier du dépôt.
+Il faut environ 8 Go de RAM. Sans Ollama, `docqa index <dossier> --no-embed` crée un index
+TF-IDF seul, et `docqa search` fonctionne quand même.
 
-`pytest` et `docqa search` marchent sans aucun des deux.
+### Option : Claude (API payante)
+
+Crée une clé sur [platform.claude.com](https://platform.claude.com), puis :
+
+```powershell
+$env:ANTHROPIC_API_KEY="ta-clé"          # Windows PowerShell
+export ANTHROPIC_API_KEY="ta-clé"        # macOS / Linux
+```
+
+et ajoute `--llm claude` aux commandes. Ne mets jamais ta clé dans un fichier du dépôt.
 
 ## Utilisation
 
+**Interface web :**
+
 ```bash
-# 1. Indexer un dossier (ici, les exemples fournis)
-docqa index examples/docs
-
-# 2. Voir les passages trouvés, sans appeler l'API
-docqa search "complexité d'un tas binaire"
-
-# 3. Poser une question (modèle local Ollama)
-docqa ask "Quelle est la complexité d'insertion dans un tas ?"
-
-# ... ou avec Claude
-docqa --llm claude ask "Quelle est la complexité d'insertion dans un tas ?"
-
-# 4. Mode conversation
-docqa chat
+docqa-web
 ```
 
-Options utiles : `-k 8` pour donner plus de passages au modèle, `--chunk-size` et
-`--overlap` à l'indexation, `--index chemin.json` pour garder plusieurs index.
+La page s'ouvre dans le navigateur. Sans fichier ajouté, elle utilise les notes d'exemple.
+
+**Ligne de commande :**
+
+```bash
+docqa index examples/docs                 # 1. indexer un dossier
+docqa search "complexité d'un tas"        # 2. voir les passages trouvés
+docqa ask "Comment éviter le pire cas du tri rapide ?"   # 3. poser une question
+docqa chat                                # 4. mode conversation
+docqa eval                                # 5. mesurer la qualité de la recherche
+docqa --llm claude ask "..."              # avec Claude au lieu d'Ollama
+```
+
+Options utiles : `--mode tfidf|embeddings|hybrid` pour choisir la recherche, `-k 8` pour envoyer
+plus de passages au modèle, `--model qwen2.5:7b` pour un autre modèle Ollama (meilleur en français,
+mais plus lourd), `--index chemin.json` pour garder plusieurs index.
 
 ## Tests
 
@@ -120,15 +138,16 @@ Options utiles : `-k 8` pour donner plus de passages au modèle, `--chunk-size` 
 pytest
 ```
 
-Les tests utilisent un faux client d'API : ils ne coûtent rien et marchent hors ligne.
+Les tests remplacent Ollama et l'API par de faux clients : ils marchent hors ligne et ne coûtent rien.
+GitHub Actions les lance à chaque `git push`.
 
 ## Limites et pistes d'amélioration
 
-- TF-IDF compare des mots, pas des idées : « voiture » ne trouve pas « automobile ».
-  Une recherche par *embeddings* (ou hybride) améliorerait les résultats.
+- Un petit modèle local (llama3.2, 3 milliards de paramètres) répond moins bien que Claude et oublie
+  parfois de citer ; le programme retire les citations inventées, mais ne peut pas en ajouter.
 - Les PDF scannés (images) n'ont pas de texte : il faudrait de l'OCR.
-- Pistes : interface web (Streamlit), évaluation automatique de la qualité des réponses,
-  historique de conversation.
+- Pistes : évaluer aussi la qualité des réponses (pas seulement de la recherche), garder l'historique
+  de conversation, découper selon les titres plutôt qu'à taille fixe.
 
 ## Licence
 

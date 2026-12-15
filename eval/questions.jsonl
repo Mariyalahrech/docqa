@@ -1,0 +1,35 @@
+{"question": "Comment gérer les collisions dans une table de hachage ?", "source": "structures-de-donnees.md", "answer_contains": "chaînage", "type": "lexicale"}
+{"question": "Quand faut-il agrandir une table de hachage ?", "source": "structures-de-donnees.md", "answer_contains": "facteur de charge", "type": "paraphrase"}
+{"question": "Où se trouvent les enfants d'un nœud quand un tas est rangé dans un tableau ?", "source": "structures-de-donnees.md", "answer_contains": "2i + 1", "type": "paraphrase"}
+{"question": "Quelle structure fonctionne selon le principe dernier arrivé, premier parti ?", "source": "structures-de-donnees.md", "answer_contains": "LIFO", "type": "paraphrase"}
+{"question": "Pourquoi accéder au dixième élément d'une liste chaînée est-il lent ?", "source": "structures-de-donnees.md", "answer_contains": "O(k)", "type": "paraphrase"}
+{"question": "Quel tri est efficace sur des données déjà presque en ordre ?", "source": "algorithmes-de-tri.md", "answer_contains": "presque trié", "type": "paraphrase"}
+{"question": "Combien de mémoire supplémentaire le tri fusion utilise-t-il ?", "source": "algorithmes-de-tri.md", "answer_contains": "O(n) mémoire", "type": "lexicale"}
+{"question": "Comment éviter le pire cas du quicksort ?", "source": "algorithmes-de-tri.md", "answer_contains": "médiane de trois", "type": "paraphrase"}
+{"question": "Que veut dire qu'un algorithme de tri préserve l'ordre des éléments égaux ?", "source": "algorithmes-de-tri.md", "answer_contains": "stable", "type": "paraphrase"}
+{"question": "Pourquoi un tri par comparaisons ne peut pas descendre sous n log n ?", "source": "algorithmes-de-tri.md", "answer_contains": "n! feuilles", "type": "paraphrase"}
+{"question": "Quel tri permet de trier des entiers en temps linéaire sans comparer ?", "source": "algorithmes-de-tri.md", "answer_contains": "dénombrement", "type": "paraphrase"}
+{"question": "Quelle représentation choisir pour un graphe avec très peu d'arêtes ?", "source": "graphes.md", "answer_contains": "listes d'adjacence", "type": "paraphrase"}
+{"question": "Comment trouver le chemin le plus court en nombre d'arêtes ?", "source": "graphes.md", "answer_contains": "parcours en largeur", "type": "lexicale"}
+{"question": "Comment ordonner les tâches d'un graphe de dépendances sans cycle ?", "source": "graphes.md", "answer_contains": "tri topologique", "type": "paraphrase"}
+{"question": "Que faire si certaines routes ont un coût négatif ?", "source": "graphes.md", "answer_contains": "Bellman-Ford", "type": "paraphrase"}
+{"question": "Comment relier toutes les villes avec le moins de câble possible ?", "source": "graphes.md", "answer_contains": "Kruskal", "type": "paraphrase"}
+{"question": "Quelle différence entre WHERE et HAVING ?", "source": "bases-de-donnees.md", "answer_contains": "HAVING filtre les groupes", "type": "lexicale"}
+{"question": "Quelle jointure conserve toutes les lignes de la première table même sans correspondance ?", "source": "bases-de-donnees.md", "answer_contains": "LEFT JOIN", "type": "paraphrase"}
+{"question": "Pourquoi éviter de répéter les mêmes informations dans plusieurs lignes ?", "source": "bases-de-donnees.md", "answer_contains": "redondance", "type": "paraphrase"}
+{"question": "Quel est l'inconvénient d'ajouter un index sur une colonne ?", "source": "bases-de-donnees.md", "answer_contains": "doit aussi modifier l'index", "type": "lexicale"}
+{"question": "Comment annuler une transaction ?", "source": "bases-de-donnees.md", "answer_contains": "ROLLBACK", "type": "lexicale"}
+{"question": "Quelle est la différence entre un processus et un thread ?", "source": "systemes-exploitation.md", "answer_contains": "partagent la mémoire", "type": "lexicale"}
+{"question": "Quel algorithme d'ordonnancement donne la même tranche de temps à chacun à tour de rôle ?", "source": "systemes-exploitation.md", "answer_contains": "tourniquet", "type": "paraphrase"}
+{"question": "Que se passe-t-il quand deux programmes attendent chacun une ressource tenue par l'autre ?", "source": "systemes-exploitation.md", "answer_contains": "interblocage", "type": "paraphrase"}
+{"question": "Que se passe-t-il quand un programme lit une page absente de la RAM ?", "source": "systemes-exploitation.md", "answer_contains": "défaut de page", "type": "paraphrase"}
+{"question": "Comment tester du code qui appelle une API externe sans l'appeler vraiment ?", "source": "genie-logiciel.md", "answer_contains": "mock", "type": "paraphrase"}
+{"question": "Quel patron prévient automatiquement les abonnés d'un changement ?", "source": "genie-logiciel.md", "answer_contains": "Observateur", "type": "paraphrase"}
+{"question": "Que dit le principe de substitution de Liskov ?", "source": "genie-logiciel.md", "answer_contains": "Liskov", "type": "lexicale"}
+{"question": "Combien de temps dure une réunion quotidienne en Scrum ?", "source": "genie-logiciel.md", "answer_contains": "quinze minutes", "type": "paraphrase"}
+{"question": "Comment s'établit une connexion TCP ?", "source": "reseaux.md", "answer_contains": "SYN-ACK", "type": "lexicale"}
+{"question": "Pourquoi les jeux en ligne utilisent-ils UDP ?", "source": "reseaux.md", "answer_contains": "moins de délai", "type": "lexicale"}
+{"question": "Combien d'appareils peut-on brancher sur un réseau /24 ?", "source": "reseaux.md", "answer_contains": "254 utilisables", "type": "paraphrase"}
+{"question": "Que signifie l'erreur 404 sur un site web ?", "source": "reseaux.md", "answer_contains": "introuvable", "type": "lexicale"}
+{"question": "Que faire quand git merge signale un conflit ?", "source": "git-aide-memoire.txt", "answer_contains": "conflit", "type": "lexicale"}
+{"question": "Pourquoi ne faut-il pas réécrire l'historique d'une branche que d'autres utilisent ?", "source": "git-aide-memoire.txt", "answer_contains": "rebase", "type": "paraphrase"}

@@ -44,26 +44,41 @@ floue et on envoie plus de texte (donc plus cher) au modèle. Les deux valeurs s
 
 ### Étape 3 : chercher les bons passages (`retriever.py`)
 
-On utilise **TF-IDF** :
+Le programme sait chercher de trois façons, et les combine.
+
+**a) TF-IDF : comparer les mots.**
 
 - **TF** (*term frequency*) : un mot qui revient souvent dans un passage est important pour ce passage.
 - **IDF** (*inverse document frequency*) : un mot présent partout (« le », « est ») n'aide pas à
   distinguer les passages, donc il compte moins.
 
-Chaque passage devient un vecteur de nombres (un poids par mot). La question aussi.
-On compare la question à chaque passage avec la **similarité cosinus** (à quel point les deux
-vecteurs pointent dans la même direction) et on garde les `k` meilleurs (5 par défaut).
+Chaque passage devient un vecteur de nombres (un poids par mot). La question aussi. On compare la
+question à chaque passage avec la **similarité cosinus** (à quel point les deux vecteurs pointent dans
+la même direction). On enlève les accents (« écrire » = « ecrire ») et on compte aussi les paires de
+mots (« table de », « de hachage ») pour mieux reconnaître les expressions.
+Limite : TF-IDF compare des mots, pas des sens. « automobile » ne trouve pas « voiture ».
 
-Petits détails utiles : on enlève les accents (« écrire » = « ecrire ») et on compte aussi les
-paires de mots (« table de », « de hachage ») pour mieux reconnaître les expressions.
+**b) Embeddings : comparer le sens.** Un *embedding* est un vecteur (ici 768 nombres) qu'un modèle
+d'IA calcule pour un texte, de façon que deux textes de sens proche aient des vecteurs proches, même
+sans mot en commun. On calcule l'embedding de chaque passage une seule fois, à l'indexation, avec le
+modèle `embeddinggemma` dans Ollama, et on le sauvegarde. À chaque question, on calcule seulement
+l'embedding de la question, puis la similarité cosinus avec tous les passages.
+Astuce : on « normalise » les vecteurs (longueur 1) à l'avance ; la similarité cosinus devient alors
+un simple produit scalaire, très rapide avec numpy.
+Limite : les embeddings sont parfois moins précis sur un terme technique exact (« LEFT JOIN », « O(n) »).
 
-**Pourquoi TF-IDF et pas des embeddings ?** C'est gratuit, instantané, sans GPU et sans
-service externe, et ça marche bien quand la question reprend le vocabulaire du cours.
-La limite : TF-IDF compare des mots, pas des sens. C'est la première amélioration à proposer
-en entrevue (recherche par embeddings, ou hybride TF-IDF + embeddings).
+**c) Hybride : le meilleur des deux.** Les deux méthodes donnent chacune un classement des passages.
+On les fusionne avec la **fusion des rangs réciproques** (RRF, *Reciprocal Rank Fusion*) : chaque
+passage reçoit `1 / (60 + son rang)` dans chaque classement, et on additionne. Un passage bien classé
+par les deux méthodes passe devant un passage classé premier par une seule. On utilise les **rangs**
+plutôt que les scores, parce que les scores des deux méthodes ne sont pas sur la même échelle.
+La constante 60 est la valeur habituelle : elle évite qu'une seule première place écrase tout.
 
-**Sauvegarde :** la commande `index` enregistre les passages dans `.docqa/index.json`.
-Recalculer TF-IDF au chargement prend moins d'une seconde, donc on ne sauvegarde pas la matrice.
+On garde ensuite les `k` meilleurs passages (5 par défaut). L'étape 6 mesure si l'hybride aide vraiment.
+
+**Sauvegarde :** la commande `index` enregistre les passages dans `.docqa/index.json` et les
+embeddings dans `.docqa/index.npy` (format binaire de numpy). TF-IDF se recalcule au chargement en
+moins d'une seconde, donc on ne le sauvegarde pas.
 
 ### Étape 4 : générer la réponse avec sources (`answer.py`)
 
@@ -92,29 +107,75 @@ mais payant et les documents sont envoyés à un service externe.
 Dans les deux cas, le *prompt système* demande de répondre seulement à partir des documents, et de
 dire clairement quand la réponse n'y est pas. C'est la principale protection contre les « hallucinations ».
 
-### Étape 5 : l'interface (`cli.py`)
+### Étape 5 : la ligne de commande (`cli.py`)
 
-Quatre commandes avec `argparse` : `index`, `search`, `ask`, `chat`. La commande `search`
+Cinq commandes avec `argparse` : `index`, `search`, `ask`, `chat` et `eval`. La commande `search`
 montre ce que la recherche a trouvé sans appeler l'API : c'est l'outil pour déboguer
-(si la réponse est mauvaise, est-ce la recherche ou la génération ?). L'option `--llm` choisit le moteur.
+(si la réponse est mauvaise, est-ce la recherche ou la génération ?). L'option `--llm` choisit le moteur, et `--mode` la méthode de recherche.
 Les erreurs connues (index absent, Ollama non lancé, modèle non téléchargé, clé d'API invalide) donnent un message clair au lieu d'une trace Python.
+
+### Étape 6 : mesurer la qualité (`evaluate.py`, `eval/questions.jsonl`)
+
+Dire « la recherche hybride est meilleure » ne vaut rien sans mesure. On a donc écrit à la main
+35 questions sur les notes d'exemple. Pour chacune, on note le fichier qui contient la réponse et un
+extrait de cette réponse. Un passage retrouvé est **pertinent** s'il vient de ce fichier et contient
+l'extrait. Certaines questions reprennent les mots du cours (« lexicale »), d'autres les reformulent
+(« paraphrase » : « relier toutes les villes avec le moins de câble » pour l'arbre couvrant minimum).
+
+Trois mesures, classiques en recherche d'information :
+
+- **hit@1** : la part des questions où le premier passage est le bon ;
+- **hit@k** : la part des questions où le bon passage est dans les k premiers (ceux qu'on envoie au modèle) ;
+- **MRR** (*mean reciprocal rank*) : la moyenne de 1 / (rang du bon passage). 1 si toujours premier,
+  0,5 si toujours deuxième, 0 s'il n'est jamais trouvé.
+
+Résultats (k = 5) : TF-IDF 83 % / 97 % / 0,89 ; embeddings seuls 77 % / 97 % / 0,86 ;
+**hybride 86 % / 100 % / 0,92**. L'hybride est le seul qui retrouve le bon passage pour toutes les
+questions. Remarque honnête à faire en entrevue : avec 35 questions, une question vaut environ 3 %,
+donc l'écart est réel mais petit ; un plus grand jeu de questions serait la prochaine étape.
+
+### Étape 7 : l'interface web (`app.py`)
+
+Streamlit transforme un script Python en page web : chaque élément (`st.file_uploader`, `st.radio`,
+`st.text_input`) devient un contrôle. À chaque interaction, Streamlit **relance tout le script** du
+début. Pour ne pas recalculer l'index à chaque question, la fonction `build_index` est décorée de
+`@st.cache_resource` : si les fichiers et les réglages n'ont pas changé, Streamlit réutilise l'index
+déjà construit. Les fichiers déposés sont écrits dans un dossier temporaire, puis passent par le même
+`load_folder` que la ligne de commande : le cœur du programme est partagé, seule l'interface change.
+
+### Étape 8 : les tests automatiques (`.github/workflows/tests.yml`)
+
+GitHub Actions lit ce fichier et, à chaque `git push`, démarre des machines virtuelles qui installent
+le projet et lancent `pytest`. On teste 4 combinaisons (Linux et Windows, Python 3.10 et 3.13) : un bogue
+propre à Windows ou à une version de Python serait vu tout de suite. Le badge vert en haut du README
+montre que les tests passent.
 
 ## 4. Les tests (`tests/`)
 
 - `test_chunker.py` : la taille des passages, le chevauchement, aucun mot perdu.
-- `test_retriever.py` : la recherche trouve le bon passage dans les exemples, même sans accents,
-  et rien pour une question sans rapport.
-- `test_answer.py` : on remplace Ollama et l'API par un **faux client** qui enregistre ce qu'on lui envoie.
-  On vérifie le format envoyé et la numérotation des sources (y compris le retrait des numéros inventés), sans réseau ni coût.
+- `test_retriever.py` : la recherche TF-IDF trouve le bon passage ; avec un **faux modèle
+  d'embeddings** (un axe par sujet), on vérifie que la recherche par le sens trouve un synonyme que
+  TF-IDF rate, que la fusion RRF favorise l'accord entre les deux classements, et que les embeddings
+  sont bien sauvegardés puis rechargés.
+- `test_evaluate.py` : le calcul de hit@1, hit@k et MRR sur un petit cas calculé à la main.
+- `test_answer.py` : on remplace Ollama et l'API par un **faux client** qui enregistre ce qu'on lui
+  envoie. On vérifie le format envoyé et la numérotation des sources (y compris le retrait des
+  numéros inventés), sans réseau ni coût.
 
-Séparer la recherche (testable localement) de la génération (appel externe) rend le projet
-facile à tester : c'est un bon point à mentionner en entrevue.
+Séparer la recherche (testable localement) de la génération (appel à un modèle) et injecter les
+dépendances (le client, le modèle d'embeddings) rend le projet facile à tester : c'est un bon point
+à mentionner en entrevue.
 
 ## 5. Questions probables en entrevue
 
-- **Pourquoi pas juste envoyer tout le PDF au modèle ?** Coût et vitesse à chaque question,
-  et ça ne passe pas à l'échelle sur des centaines de documents.
-- **Comment sais-tu que les réponses sont bonnes ?** Les citations permettent de vérifier ;
-  la prochaine étape serait un jeu de questions avec réponses attendues pour mesurer la qualité.
-- **Qu'est-ce que tu améliorerais ?** Embeddings ou recherche hybride, OCR pour les PDF scannés,
-  interface web, mémoire de la conversation.
+- **Pourquoi pas juste envoyer tout le PDF au modèle ?** Coût et vitesse à chaque question, et ça ne
+  passe pas à l'échelle sur des centaines de documents. Un petit modèle local a aussi une fenêtre de
+  contexte limitée.
+- **Pourquoi une recherche hybride ?** TF-IDF est précis sur les termes exacts, les embeddings
+  comprennent les reformulations. L'évaluation montre que la combinaison fait mieux que chacune seule.
+- **Comment sais-tu que ça marche ?** Les 26 tests vérifient chaque module, l'évaluation chiffre la
+  recherche, et les citations permettent de vérifier chaque réponse à la main.
+- **Pourquoi Ollama et Claude ?** Local : gratuit et privé, mais moins précis. API : meilleure
+  qualité, mais payante et les documents sortent de la machine. Le reste du code ne change pas.
+- **Qu'est-ce que tu améliorerais ?** Un jeu d'évaluation plus grand et l'évaluation des réponses
+  elles-mêmes, l'OCR pour les PDF scannés, un découpage qui suit les titres, l'historique de conversation.

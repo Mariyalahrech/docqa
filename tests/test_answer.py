@@ -77,5 +77,5 @@ def test_ask_ollama_sends_numbered_passages():
 
     answer = ask("Question ?", CHUNKS[:1], llm="ollama", client=NS(chat=chat))
     prompt = calls["messages"][-1]["content"]
-    assert "[1] (a.pdf, p. 1)" in prompt and prompt.endswith("Question : Question ?")
+    assert "[1] (a.pdf, p. 1)" in prompt and "Question : Question ?" in prompt
     assert answer.text == "Réponse [1]." and answer.sources == ["a.pdf, p. 1"]

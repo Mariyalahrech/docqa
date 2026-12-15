@@ -83,8 +83,9 @@ def ask(question: str, chunks: list[Chunk], llm: str = "ollama", model: str | No
 
 # --- Moteur local : Ollama --------------------------------------------------
 
-OLLAMA_INSTRUCTIONS = """Après chaque phrase, indique entre crochets le numéro du ou des passages
-qui la justifient, par exemple [1] ou [2][3]. N'utilise que les numéros fournis."""
+OLLAMA_INSTRUCTIONS = """Règle obligatoire : termine chaque phrase par le numéro du passage qui la justifie,
+entre crochets, par exemple [1] ou [2][3]. Utilise seulement les numéros des passages fournis.
+Exemple de réponse : « Le tri fusion coûte O(n log n) [2]. Il demande de la mémoire en plus [2]. »"""
 
 
 def build_numbered_context(chunks: list[Chunk]) -> str:
@@ -120,7 +121,9 @@ def ask_ollama(question: str, chunks: list[Chunk], model: str, client=None) -> A
         model=model,
         messages=[
             {"role": "system", "content": f"{SYSTEM_PROMPT}\n{OLLAMA_INSTRUCTIONS}"},
-            {"role": "user", "content": f"Passages :\n\n{build_numbered_context(chunks)}\n\nQuestion : {question}"},
+            {"role": "user", "content": f"Passages :\n\n{build_numbered_context(chunks)}\n\n"
+                                        f"Question : {question}\n\n"
+                                        "Réponds en citant les numéros des passages entre crochets."},
         ],
         options={"temperature": 0},  # réponses stables et collées aux passages
     )
