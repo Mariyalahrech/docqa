@@ -1,64 +1,69 @@
-# docqa — pose des questions à tes documents
+# docqa — ask questions about your documents
+
+🇫🇷 [Version française](README.fr.md)
 
 [![tests](https://github.com/Mariyalahrech/docqa/actions/workflows/tests.yml/badge.svg)](https://github.com/Mariyalahrech/docqa/actions/workflows/tests.yml)
 
-`docqa` est un assistant RAG (*Retrieval-Augmented Generation*). Tu lui donnes des PDF, des notes
-Markdown ou des fichiers texte, puis tu poses des questions en langage naturel. Il répond
-**uniquement à partir de tes documents** et **cite la source** (fichier et page) de chaque affirmation.
-Il fonctionne **gratuitement et hors ligne** avec un modèle local (Ollama), ou avec l'API Claude.
+`docqa` is a RAG (*Retrieval-Augmented Generation*) assistant. Give it PDFs, Markdown notes or text
+files, then ask questions in natural language. It answers **only from your documents** and
+**cites the source** (file and page) of every statement. It runs **for free and offline** with a
+local model (Ollama), or with the Claude API.
 
-![Interface web de docqa](docs/demo.png)
+![docqa web interface](docs/demo.png)
 
-## Fonctionnalités
+*The example documents and the interface are in French; questions and answers work in any language
+the models support.*
 
-- **Interface web** (Streamlit) : glisse tes fichiers, pose ta question, vois la réponse, ses sources et les passages retrouvés.
-- **Ligne de commande** : `index`, `search`, `ask`, `chat`, `eval`.
-- Lecture des **PDF** (avec numéros de page), **Markdown** et **texte**.
-- **Recherche hybride** : TF-IDF (les mots) + embeddings (le sens), combinés par fusion des rangs (RRF).
-- **Deux moteurs de réponse** : Ollama (local, gratuit, privé) par défaut, ou Claude (API, citations natives).
-- **Évaluation chiffrée** de la recherche sur un jeu de 35 questions.
-- **26 tests unitaires** lancés automatiquement par GitHub Actions (Linux et Windows, Python 3.10 et 3.13).
+## Features
 
-## Résultats de l'évaluation
+- **Web interface** (Streamlit): drop your files, ask a question, see the answer, its sources and the retrieved passages.
+- **Command line**: `index`, `search`, `ask`, `chat`, `eval`.
+- Reads **PDF** (with page numbers), **Markdown** and **text** files.
+- **Hybrid retrieval**: TF-IDF (keywords) + embeddings (meaning), merged with Reciprocal Rank Fusion (RRF).
+- **Two answer engines**: Ollama (local, free, private) by default, or Claude (API, native citations).
+- **Measured retrieval quality** on a 35-question evaluation set.
+- **26 unit tests** run automatically by GitHub Actions (Linux and Windows, Python 3.10 and 3.13).
 
-Pour chaque question du [jeu d'évaluation](eval/questions.jsonl), on vérifie si la recherche retrouve
-le passage qui contient la réponse (24 passages, 8 fichiers de notes de cours d'exemple, k = 5) :
+## Evaluation results
 
-| Recherche | Bon passage en 1re position | Bon passage dans le top 5 | MRR |
+For each question in the [evaluation set](eval/questions.jsonl), we check whether retrieval finds
+the passage containing the answer (24 passages, 8 example course-note files, k = 5):
+
+| Retrieval | Right passage ranked 1st | Right passage in top 5 | MRR |
 |---|---|---|---|
-| TF-IDF (mots) | 83 % | 97 % | 0,89 |
-| Embeddings seuls (sens) | 77 % | 97 % | 0,86 |
-| **Hybride (RRF)** | **86 %** | **100 %** | **0,92** |
+| TF-IDF (keywords) | 83% | 97% | 0.89 |
+| Embeddings only (meaning) | 77% | 97% | 0.86 |
+| **Hybrid (RRF)** | **86%** | **100%** | **0.92** |
 
-Modèle d'embeddings : `embeddinggemma` via Ollama. Le MRR (*mean reciprocal rank*) vaut 1 si le bon
-passage est toujours premier, 0,5 s'il est toujours deuxième. Le jeu de questions est petit et écrit
-à la main : ces chiffres servent à comparer les méthodes entre elles, pas à prédire la qualité sur
-d'autres documents. Pour refaire la mesure : `docqa index examples/docs` puis `docqa eval`.
+Embedding model: `embeddinggemma` through Ollama. MRR (*mean reciprocal rank*) is 1 if the right
+passage is always first, 0.5 if always second. The question set is small and hand-written: these
+numbers compare the methods with each other, they do not predict quality on other documents.
+To reproduce: `docqa index examples/docs`, then `docqa eval`.
 
 ## Architecture
 
 ```text
- fichiers ─► loader ─► chunker ─► retriever ─────────────────► answer ─────────► réponse + sources
-           PDF/MD/TXT  passages   TF-IDF  ┐                    Ollama (local)
-           → pages     ~800 car.          ├─ fusion RRF ─► top k   ou Claude (API)
-                       chevauchants  embeddings ┘
+ files ──► loader ──► chunker ──► retriever ──────────────────► answer ──────────► answer + sources
+         PDF/MD/TXT   overlapping  TF-IDF   ┐                   Ollama (local)
+         → pages      ~800-char             ├─ RRF fusion ─► top k  or Claude (API)
+                      passages     embeddings┘
 ```
 
-| Fichier | Rôle |
+| File | Role |
 |---|---|
-| `docqa/loader.py` | Lit les fichiers et les transforme en pages de texte |
-| `docqa/chunker.py` | Coupe les pages en passages qui se chevauchent |
-| `docqa/retriever.py` | Recherche TF-IDF, par embeddings ou hybride, et sauvegarde de l'index |
-| `docqa/answer.py` | Envoie les passages au modèle (Ollama ou Claude) et vérifie les citations |
-| `docqa/evaluate.py` | Mesure la qualité de la recherche (hit@1, hit@k, MRR) |
-| `docqa/cli.py` | Ligne de commande |
-| `docqa/app.py` | Interface web Streamlit |
+| `docqa/loader.py` | Reads files and turns them into pages of text |
+| `docqa/chunker.py` | Splits pages into overlapping passages |
+| `docqa/retriever.py` | TF-IDF, embedding and hybrid retrieval; index persistence |
+| `docqa/answer.py` | Sends passages to the model (Ollama or Claude) and checks citations |
+| `docqa/evaluate.py` | Measures retrieval quality (hit@1, hit@k, MRR) |
+| `docqa/cli.py` | Command line |
+| `docqa/app.py` | Streamlit web interface |
 
-Les choix de conception sont expliqués pas à pas dans [EXPLICATIONS.md](EXPLICATIONS.md).
+Design choices are explained step by step (in French) in [EXPLICATIONS.md](EXPLICATIONS.md).
 
 ## Installation
 
-Il faut Python 3.10 ou plus récent. Choisis les commandes de ton système.
+Requires Python 3.10 or newer.
 
 **Windows (PowerShell)**
 
@@ -70,7 +75,7 @@ python -m venv .venv
 pip install -e ".[dev]"
 ```
 
-Si PowerShell refuse d'activer l'environnement, lance d'abord
+If PowerShell refuses to activate the environment, first run
 `Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned`.
 
 **macOS / Linux**
@@ -83,54 +88,54 @@ source .venv/bin/activate
 pip install -e ".[dev]"
 ```
 
-### Modèles locaux (gratuit, par défaut)
+### Local models (free, default)
 
-1. Installe Ollama depuis [ollama.com/download](https://ollama.com/download) et lance-le.
-2. Télécharge les deux modèles (une seule fois, environ 2,6 Go en tout) :
+1. Install Ollama from [ollama.com/download](https://ollama.com/download) and start it.
+2. Download both models (once, about 2.6 GB in total):
 
 ```bash
-ollama pull llama3.2          # rédige les réponses
-ollama pull embeddinggemma    # calcule les embeddings pour la recherche par le sens
+ollama pull llama3.2          # writes the answers
+ollama pull embeddinggemma    # computes embeddings for semantic search
 ```
 
-Il faut environ 8 Go de RAM. Sans Ollama, `docqa index <dossier> --no-embed` crée un index
-TF-IDF seul, et `docqa search` fonctionne quand même.
+About 8 GB of RAM is needed. Without Ollama, `docqa index <folder> --no-embed` builds a TF-IDF-only
+index, and `docqa search` still works.
 
-### Option : Claude (API payante)
+### Option: Claude (paid API)
 
-Crée une clé sur [platform.claude.com](https://platform.claude.com), puis :
+Create a key at [platform.claude.com](https://platform.claude.com), then:
 
 ```powershell
-$env:ANTHROPIC_API_KEY="ta-clé"          # Windows PowerShell
-export ANTHROPIC_API_KEY="ta-clé"        # macOS / Linux
+$env:ANTHROPIC_API_KEY="your-key"        # Windows PowerShell
+export ANTHROPIC_API_KEY="your-key"      # macOS / Linux
 ```
 
-et ajoute `--llm claude` aux commandes. Ne mets jamais ta clé dans un fichier du dépôt.
+and add `--llm claude` to the commands. Never put your key in a file of the repository.
 
-## Utilisation
+## Usage
 
-**Interface web :**
+**Web interface:**
 
 ```bash
 docqa-web
 ```
 
-La page s'ouvre dans le navigateur. Sans fichier ajouté, elle utilise les notes d'exemple.
+The page opens in your browser. With no uploaded file, it uses the example notes.
 
-**Ligne de commande :**
+**Command line:**
 
 ```bash
-docqa index examples/docs                 # 1. indexer un dossier
-docqa search "complexité d'un tas"        # 2. voir les passages trouvés
-docqa ask "Comment éviter le pire cas du tri rapide ?"   # 3. poser une question
-docqa chat                                # 4. mode conversation
-docqa eval                                # 5. mesurer la qualité de la recherche
-docqa --llm claude ask "..."              # avec Claude au lieu d'Ollama
+docqa index examples/docs                 # 1. index a folder
+docqa search "complexité d'un tas"        # 2. inspect the retrieved passages
+docqa ask "Comment éviter le pire cas du tri rapide ?"   # 3. ask a question
+docqa chat                                # 4. conversation mode
+docqa eval                                # 5. measure retrieval quality
+docqa --llm claude ask "..."              # use Claude instead of Ollama
 ```
 
-Options utiles : `--mode tfidf|embeddings|hybrid` pour choisir la recherche, `-k 8` pour envoyer
-plus de passages au modèle, `--model qwen2.5:7b` pour un autre modèle Ollama (meilleur en français,
-mais plus lourd), `--index chemin.json` pour garder plusieurs index.
+Useful options: `--mode tfidf|embeddings|hybrid` to choose the retrieval method, `-k 8` to send more
+passages to the model, `--model qwen2.5:7b` for another Ollama model, `--index path.json` to keep
+several indexes.
 
 ## Tests
 
@@ -138,17 +143,17 @@ mais plus lourd), `--index chemin.json` pour garder plusieurs index.
 pytest
 ```
 
-Les tests remplacent Ollama et l'API par de faux clients : ils marchent hors ligne et ne coûtent rien.
-GitHub Actions les lance à chaque `git push`.
+Tests replace Ollama and the API with fake clients: they run offline and cost nothing.
+GitHub Actions runs them on every `git push`.
 
-## Limites et pistes d'amélioration
+## Limitations and next steps
 
-- Un petit modèle local (llama3.2, 3 milliards de paramètres) répond moins bien que Claude et oublie
-  parfois de citer ; le programme retire les citations inventées, mais ne peut pas en ajouter.
-- Les PDF scannés (images) n'ont pas de texte : il faudrait de l'OCR.
-- Pistes : évaluer aussi la qualité des réponses (pas seulement de la recherche), garder l'historique
-  de conversation, découper selon les titres plutôt qu'à taille fixe.
+- A small local model (llama3.2, 3B parameters) answers less well than Claude and sometimes forgets
+  to cite; the program removes invented citations but cannot add missing ones.
+- Scanned PDFs (images) contain no text: OCR would be needed.
+- Next steps: evaluate answer quality (not only retrieval), keep conversation history, split by
+  headings instead of fixed size.
 
-## Licence
+## License
 
 MIT
