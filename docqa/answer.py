@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 import re
+import unicodedata
 from collections.abc import Iterator
 
 import anthropic
@@ -24,6 +25,36 @@ SYSTEM_PROMPT = """Tu es un assistant qui répond aux questions à partir des do
 Réponds uniquement avec l'information contenue dans les résultats de recherche.
 Si les documents ne contiennent pas la réponse, dis-le clairement au lieu d'inventer.
 Réponds dans la langue de la question, de façon claire et concise."""
+
+
+STOPWORDS = set("""
+les des une dans est pour par sur que qui avec son ses aux pas plus elle cette comme mais être
+peut sont ont fait faut quel quelle entre leur leurs tout tous très aussi donc alors ainsi cela ceci
+ils elles nous vous chaque même autre autres sans sous vers lors dont où the and for with that this
+""".split())
+
+
+def stems(text: str) -> set[str]:
+    """Mots porteurs de sens, sans accents et réduits à leurs 5 premières lettres
+    (« insertion » et « insérer » donnent tous deux « inser »)."""
+    plain = unicodedata.normalize("NFKD", text.lower()).encode("ascii", "ignore").decode()
+    return {w[:5] for w in re.findall(r"[a-z0-9]+", plain) if len(w) > 2 and w not in STOPWORDS}
+
+
+LOW_SUPPORT = 0.4  # sous ce seuil, on avertit (calibré à la main sur des questions avec et sans réponse)
+
+
+def support_score(answer_text: str, passages: list[Chunk]) -> float:
+    """Part des mots de la réponse qu'on retrouve dans les passages (0 à 1).
+
+    Un score bas signale une réponse qui s'appuie peu sur les documents : le modèle a
+    probablement complété avec ses propres connaissances, ou inventé.
+    """
+    answer_stems = stems(re.sub(r"\[\d+\]", " ", answer_text))
+    if not answer_stems:
+        return 1.0
+    passage_stems = set().union(*(stems(c.text) for c in passages)) if passages else set()
+    return len(answer_stems & passage_stems) / len(answer_stems)
 
 
 @dataclass

@@ -9,7 +9,7 @@ from pathlib import Path
 import ollama
 import streamlit as st
 
-from docqa.answer import Answer, stream_answer
+from docqa.answer import LOW_SUPPORT, Answer, stream_answer, support_score
 from docqa.chunker import Chunk, chunk_pages
 from docqa.loader import SUPPORTED_EXTENSIONS, load_folder
 from docqa.retriever import DEFAULT_EMBED_MODEL, MODES, Retriever
@@ -64,14 +64,26 @@ def best_sentence(passages: list[Chunk], answer_text: str) -> str:
 
 
 def show_sources(answer: Answer, passages: list[Chunk], question: str) -> None:
-    """Une carte par source citée : numéro, fichier (et page), et la phrase la plus utile."""
+    """Une carte par source citée : numéro, fichier et section (ou page), et la phrase la plus utile.
+
+    Avant les cartes, un avertissement si la réponse s'appuie peu sur les documents.
+    """
     if not answer.sources:
+        st.caption(":material/info: Aucune source citée : cette réponse ne vient pas de tes documents.")
         return
+    score = support_score(answer.text, passages)
+    if score < LOW_SUPPORT:
+        st.warning(f"Cette réponse s'appuie peu sur tes documents ({score:.0%} de ses mots s'y "
+                   "retrouvent). Le modèle a peut-être complété ou inventé : vérifie les sources.",
+                   icon=":material/warning:")
     columns = st.columns(min(len(answer.sources), 3))
     for number, label in enumerate(answer.sources, start=1):
         excerpt = best_sentence([c for c in passages if c.label == label], f"{question} {answer.text}")
         with columns[(number - 1) % len(columns)].container(border=True):
-            st.markdown(f"**[{number}]** {label}")
+            source, _, section = label.partition(" › ")
+            st.markdown(f"**[{number}]** {source}")
+            if section:
+                st.caption(f":material/bookmark: {section}")
             st.caption(f"« {excerpt} »")
 
 

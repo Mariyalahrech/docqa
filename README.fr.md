@@ -15,27 +15,31 @@ Il fonctionne **gratuitement et hors ligne** avec un modèle local (Ollama), ou 
 
 - **Interface web de conversation** (Streamlit) : glisse tes fichiers et discute ; la réponse s'écrit en direct, avec une carte par source citée (fichier, page, phrase clé).
 - **Ligne de commande** : `index`, `search`, `ask`, `chat`, `eval`.
-- Lecture des **PDF** (avec numéros de page), **Markdown** et **texte**.
+- Lecture des **PDF** (avec numéros de page), **Markdown** (découpé selon les titres : la citation nomme la section) et **texte**.
 - **Recherche hybride** : TF-IDF (les mots) + embeddings (le sens), combinés par fusion des rangs (RRF).
+- **Alerte d'invention** : signale une réponse dont les mots sont surtout absents des passages cités.
 - **Deux moteurs de réponse** : Ollama (local, gratuit, privé) par défaut, ou Claude (API, citations natives).
 - **Évaluation chiffrée** de la recherche sur un jeu de 35 questions.
-- **27 tests unitaires** lancés automatiquement par GitHub Actions (Linux et Windows, Python 3.10 et 3.13).
+- **31 tests unitaires** lancés automatiquement par GitHub Actions (Linux et Windows, Python 3.10 et 3.13).
 
 ## Résultats de l'évaluation
 
 Pour chaque question du [jeu d'évaluation](eval/questions.jsonl), on vérifie si la recherche retrouve
-le passage qui contient la réponse (24 passages, 8 fichiers de notes de cours d'exemple, k = 5) :
+le passage qui contient la réponse (34 passages, 8 fichiers de notes de cours d'exemple, k = 5) :
 
 | Recherche | Bon passage en 1re position | Bon passage dans le top 5 | MRR |
 |---|---|---|---|
-| TF-IDF (mots) | 83 % | 97 % | 0,89 |
-| Embeddings seuls (sens) | 77 % | 97 % | 0,86 |
-| **Hybride (RRF)** | **86 %** | **100 %** | **0,92** |
+| TF-IDF (mots) | 83 % | 94 % | 0,87 |
+| Embeddings seuls (sens) | 91 % | 100 % | 0,94 |
+| Hybride (RRF, par défaut) | 86 % | 100 % | 0,93 |
 
 Modèle d'embeddings : `embeddinggemma` via Ollama. Le MRR (*mean reciprocal rank*) vaut 1 si le bon
 passage est toujours premier, 0,5 s'il est toujours deuxième. Le jeu de questions est petit et écrit
 à la main : ces chiffres servent à comparer les méthodes entre elles, pas à prédire la qualité sur
-d'autres documents. Pour refaire la mesure : `docqa index examples/docs` puis `docqa eval`.
+d'autres documents. Les deux méthodes « par le sens » trouvent toujours le bon passage dans le top 5 ;
+les embeddings seuls le classent premier un peu plus souvent ici (2 questions sur 35). L'hybride reste
+le choix par défaut, car la recherche par mots est plus fiable sur les termes exacts (`LEFT JOIN`, `O(n)`).
+Pour refaire la mesure : `docqa index examples/docs` puis `docqa eval`.
 
 ## Architecture
 
@@ -49,9 +53,9 @@ d'autres documents. Pour refaire la mesure : `docqa index examples/docs` puis `d
 | Fichier | Rôle |
 |---|---|
 | `docqa/loader.py` | Lit les fichiers et les transforme en pages de texte |
-| `docqa/chunker.py` | Coupe les pages en passages qui se chevauchent |
+| `docqa/chunker.py` | Coupe les pages en sections (titres Markdown) puis en passages qui se chevauchent |
 | `docqa/retriever.py` | Recherche TF-IDF, par embeddings ou hybride, et sauvegarde de l'index |
-| `docqa/answer.py` | Envoie les passages au modèle (Ollama ou Claude) et vérifie les citations |
+| `docqa/answer.py` | Envoie les passages au modèle (Ollama ou Claude), vérifie les citations et l'appui |
 | `docqa/evaluate.py` | Mesure la qualité de la recherche (hit@1, hit@k, MRR) |
 | `docqa/cli.py` | Ligne de commande |
 | `docqa/app.py` | Interface web Streamlit |
@@ -148,8 +152,10 @@ GitHub Actions les lance à chaque `git push`.
 - Un petit modèle local (llama3.2, 3 milliards de paramètres) répond moins bien que Claude et oublie
   parfois de citer ; le programme retire les citations inventées, mais ne peut pas en ajouter.
 - Les PDF scannés (images) n'ont pas de texte : il faudrait de l'OCR.
+- Le score d'appui compare des mots, pas des sens : une bonne reformulation peut avoir un score bas.
+  C'est un avertissement, pas une preuve.
 - Pistes : évaluer aussi la qualité des réponses (pas seulement de la recherche), garder l'historique
-  de conversation, découper selon les titres plutôt qu'à taille fixe.
+  de conversation.
 
 ## Licence
 

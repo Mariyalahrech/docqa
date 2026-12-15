@@ -9,7 +9,7 @@ from pathlib import Path
 import anthropic
 import ollama
 
-from .answer import ask
+from .answer import LOW_SUPPORT, ask, support_score
 from .chunker import chunk_pages
 from .evaluate import evaluate, load_questions
 from .loader import load_folder
@@ -38,6 +38,10 @@ def answer_once(retriever: Retriever, question: str, args) -> None:
     chunks = [c for c, _ in retriever.search(question, args.k, args.mode)]
     result = ask(question, chunks, llm=args.llm, model=args.model)
     print(f"\n{result.text}\n")
+    score = support_score(result.text, chunks)
+    if result.sources and score < LOW_SUPPORT:
+        print(f"Attention : seulement {score:.0%} des mots de la réponse se retrouvent dans tes documents. "
+              "Vérifie les sources.\n")
     if result.sources:
         print("Sources :")
         for i, source in enumerate(result.sources, start=1):

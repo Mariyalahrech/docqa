@@ -63,7 +63,7 @@ class Retriever:
         self.vectorizer = TfidfVectorizer(
             strip_accents="unicode", lowercase=True, ngram_range=(1, 2), sublinear_tf=True
         )
-        self.matrix = self.vectorizer.fit_transform(c.text for c in chunks)
+        self.matrix = self.vectorizer.fit_transform(c.search_text for c in chunks)
         self.embeddings = normalize(embeddings) if embeddings is not None else None
         self.embed_model = embed_model
         self._embedder = embedder
@@ -75,7 +75,7 @@ class Retriever:
         if embed_model is None:
             return cls(chunks)
         embedder = embedder or ollama_embedder(embed_model)
-        return cls(chunks, embedder([c.text for c in chunks]), embed_model, embedder)
+        return cls(chunks, embedder([c.search_text for c in chunks]), embed_model, embedder)
 
     @property
     def has_embeddings(self) -> bool:

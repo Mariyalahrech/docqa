@@ -18,26 +18,30 @@ the models support.*
 
 - **Chat web interface** (Streamlit): drop your files and chat; answers stream in live, with a source card (file, page, key sentence) for every citation.
 - **Command line**: `index`, `search`, `ask`, `chat`, `eval`.
-- Reads **PDF** (with page numbers), **Markdown** and **text** files.
+- Reads **PDF** (with page numbers), **Markdown** (split by headings, so citations name the section) and **text** files.
 - **Hybrid retrieval**: TF-IDF (keywords) + embeddings (meaning), merged with Reciprocal Rank Fusion (RRF).
+- **Hallucination warning**: flags answers whose words are mostly absent from the cited passages.
 - **Two answer engines**: Ollama (local, free, private) by default, or Claude (API, native citations).
 - **Measured retrieval quality** on a 35-question evaluation set.
-- **27 unit tests** run automatically by GitHub Actions (Linux and Windows, Python 3.10 and 3.13).
+- **31 unit tests** run automatically by GitHub Actions (Linux and Windows, Python 3.10 and 3.13).
 
 ## Evaluation results
 
 For each question in the [evaluation set](eval/questions.jsonl), we check whether retrieval finds
-the passage containing the answer (24 passages, 8 example course-note files, k = 5):
+the passage containing the answer (34 passages, 8 example course-note files, k = 5):
 
 | Retrieval | Right passage ranked 1st | Right passage in top 5 | MRR |
 |---|---|---|---|
-| TF-IDF (keywords) | 83% | 97% | 0.89 |
-| Embeddings only (meaning) | 77% | 97% | 0.86 |
-| **Hybrid (RRF)** | **86%** | **100%** | **0.92** |
+| TF-IDF (keywords) | 83% | 94% | 0.87 |
+| Embeddings only (meaning) | 91% | 100% | 0.94 |
+| Hybrid (RRF, default) | 86% | 100% | 0.93 |
 
 Embedding model: `embeddinggemma` through Ollama. MRR (*mean reciprocal rank*) is 1 if the right
 passage is always first, 0.5 if always second. The question set is small and hand-written: these
 numbers compare the methods with each other, they do not predict quality on other documents.
+Both semantic methods always find the right passage in the top 5; embeddings alone rank it first
+slightly more often here (2 questions out of 35). Hybrid stays the default because exact terms
+(`LEFT JOIN`, `O(n)`) are where keyword search is more reliable.
 To reproduce: `docqa index examples/docs`, then `docqa eval`.
 
 ## Architecture
@@ -52,9 +56,9 @@ To reproduce: `docqa index examples/docs`, then `docqa eval`.
 | File | Role |
 |---|---|
 | `docqa/loader.py` | Reads files and turns them into pages of text |
-| `docqa/chunker.py` | Splits pages into overlapping passages |
+| `docqa/chunker.py` | Splits pages into sections (Markdown headings) and overlapping passages |
 | `docqa/retriever.py` | TF-IDF, embedding and hybrid retrieval; index persistence |
-| `docqa/answer.py` | Sends passages to the model (Ollama or Claude) and checks citations |
+| `docqa/answer.py` | Sends passages to the model (Ollama or Claude), checks citations and support |
 | `docqa/evaluate.py` | Measures retrieval quality (hit@1, hit@k, MRR) |
 | `docqa/cli.py` | Command line |
 | `docqa/app.py` | Streamlit web interface |
@@ -151,8 +155,9 @@ GitHub Actions runs them on every `git push`.
 - A small local model (llama3.2, 3B parameters) answers less well than Claude and sometimes forgets
   to cite; the program removes invented citations but cannot add missing ones.
 - Scanned PDFs (images) contain no text: OCR would be needed.
-- Next steps: evaluate answer quality (not only retrieval), keep conversation history, split by
-  headings instead of fixed size.
+- The support score compares words, not meaning: a correct paraphrase can score low, and an answer
+  that reuses the documents' words wrongly can score high. It is a warning, not a proof.
+- Next steps: evaluate answer quality (not only retrieval), keep conversation history.
 
 ## License
 

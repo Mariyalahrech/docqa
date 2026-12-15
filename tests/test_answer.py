@@ -97,3 +97,19 @@ def test_ask_ollama_sends_numbered_passages():
     prompt = calls["messages"][-1]["content"]
     assert "[1] (a.pdf, p. 1)" in prompt and "Question : Question ?" in prompt
     assert answer.text == "Réponse [1]." and answer.sources == ["a.pdf, p. 1"]
+
+
+# --- score d'appui sur les documents ---
+
+from docqa.answer import support_score  # noqa: E402
+
+
+def test_support_is_high_when_answer_comes_from_passages():
+    passages = [Chunk(0, "a.md", None, "Insérer dans un tas binaire coûte O(log n).")]
+    assert support_score("L'insertion dans un tas binaire coûte O(log n) [1].", passages) > 0.8
+
+
+def test_support_is_low_for_invented_answer():
+    passages = [Chunk(0, "os.md", None, "Créer un thread coûte moins cher que créer un processus.")]
+    invented = "Un fork est une opération système qui duplique le processus parent en un enfant [1]."
+    assert support_score(invented, passages) < 0.4

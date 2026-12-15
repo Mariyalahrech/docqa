@@ -42,6 +42,13 @@ tombe pile à la frontière, elle se retrouve entière dans au moins un des deux
 **Compromis :** des passages trop petits perdent le contexte ; trop gros, la recherche devient
 floue et on envoie plus de texte (donc plus cher) au modèle. Les deux valeurs sont réglables.
 
+**Découper selon les titres (Markdown).** Avant de couper à 800 caractères, on coupe un fichier
+Markdown à chaque titre (`#`, `##`...). Deux avantages : un passage ne mélange plus deux sujets
+(la fin des « arbres binaires » avec le début des « tas »), et chaque passage retient le titre de
+sa section. La citation devient « structures-de-donnees.md › Tas binaires » au lieu du seul nom
+de fichier : on sait où regarder. Le titre est aussi ajouté devant le texte **pour la recherche**
+(`search_text`) : il donne du contexte au passage (« Tri rapide. Le pivot... »).
+
 ### Étape 3 : chercher les bons passages (`retriever.py`)
 
 Le programme sait chercher de trois façons, et les combine.
@@ -107,6 +114,17 @@ mais payant et les documents sont envoyés à un service externe.
 Dans les deux cas, le *prompt système* demande de répondre seulement à partir des documents, et de
 dire clairement quand la réponse n'y est pas. C'est la principale protection contre les « hallucinations ».
 
+**Détecter les inventions (score d'appui).** Un petit modèle peut inventer une réponse et
+quand même citer un passage, par exemple à la question « c'est quoi un fork », alors que le mot
+n'apparaît nulle part dans les notes. Pour le repérer, `support_score` mesure la part des mots de
+la réponse qu'on retrouve dans les passages envoyés. Les mots sont simplifiés pour que
+« insertion » et « insérer » correspondent : minuscules, sans accents, réduits à leurs
+5 premières lettres (une version très simple du *stemming*), sans les petits mots (« les », « dans »).
+Le seuil de 40 % a été choisi en essayant 12 questions dont la réponse est dans les notes
+(scores de 50 à 100 %) et 5 questions hors sujet (« fork » : 20 %). Sous le seuil, l'interface
+affiche un avertissement. Limite honnête : on compare des mots, pas des sens ; c'est une alerte,
+pas une preuve.
+
 ### Étape 5 : la ligne de commande (`cli.py`)
 
 Cinq commandes avec `argparse` : `index`, `search`, `ask`, `chat` et `eval`. La commande `search`
@@ -129,10 +147,16 @@ Trois mesures, classiques en recherche d'information :
 - **MRR** (*mean reciprocal rank*) : la moyenne de 1 / (rang du bon passage). 1 si toujours premier,
   0,5 si toujours deuxième, 0 s'il n'est jamais trouvé.
 
-Résultats (k = 5) : TF-IDF 83 % / 97 % / 0,89 ; embeddings seuls 77 % / 97 % / 0,86 ;
-**hybride 86 % / 100 % / 0,92**. L'hybride est le seul qui retrouve le bon passage pour toutes les
-questions. Remarque honnête à faire en entrevue : avec 35 questions, une question vaut environ 3 %,
-donc l'écart est réel mais petit ; un plus grand jeu de questions serait la prochaine étape.
+Résultats (hit@1 / hit@5 / MRR, k = 5) : TF-IDF 83 % / 94 % / 0,87 ; embeddings seuls
+91 % / 100 % / 0,94 ; hybride 86 % / 100 % / 0,93.
+
+**Ce que l'évaluation nous a appris.** Avant le découpage selon les titres, l'hybride était le
+meilleur partout (embeddings seuls : 77 % en 1re position). Après, les passages sont plus « purs »,
+et les embeddings seuls sont devenus légèrement meilleurs en 1re position. Sans la mesure, on ne
+l'aurait jamais vu. On garde l'hybride par défaut : la différence est de 2 questions sur 35
+(une question vaut environ 3 %), et la recherche par mots reste plus fiable sur les termes exacts
+(`LEFT JOIN`, `O(n)`). C'est une très bonne histoire pour une entrevue : « j'ai mesuré, j'ai été
+surpris, voici comment j'ai décidé ». Prochaine étape : un jeu de questions plus grand.
 
 ### Étape 7 : l'interface web (`app.py`)
 
@@ -174,15 +198,17 @@ montre que les tests passent.
 
 ## 4. Les tests (`tests/`)
 
-- `test_chunker.py` : la taille des passages, le chevauchement, aucun mot perdu.
+- `test_chunker.py` : la taille des passages, le chevauchement, aucun mot perdu, le découpage selon
+  les titres Markdown (et pas dans les fichiers texte).
 - `test_retriever.py` : la recherche TF-IDF trouve le bon passage ; avec un **faux modèle
   d'embeddings** (un axe par sujet), on vérifie que la recherche par le sens trouve un synonyme que
   TF-IDF rate, que la fusion RRF favorise l'accord entre les deux classements, et que les embeddings
   sont bien sauvegardés puis rechargés.
 - `test_evaluate.py` : le calcul de hit@1, hit@k et MRR sur un petit cas calculé à la main.
 - `test_answer.py` : on remplace Ollama et l'API par un **faux client** qui enregistre ce qu'on lui
-  envoie. On vérifie le format envoyé et la numérotation des sources (y compris le retrait des
-  numéros inventés), sans réseau ni coût.
+  envoie. On vérifie le format envoyé, le streaming, la numérotation des sources (y compris le retrait des
+  numéros inventés) et le score d'appui (haut pour une réponse tirée des passages, bas pour une
+  réponse inventée), sans réseau ni coût.
 
 Séparer la recherche (testable localement) de la génération (appel à un modèle) et injecter les
 dépendances (le client, le modèle d'embeddings) rend le projet facile à tester : c'est un bon point
@@ -195,7 +221,7 @@ dépendances (le client, le modèle d'embeddings) rend le projet facile à teste
   contexte limitée.
 - **Pourquoi une recherche hybride ?** TF-IDF est précis sur les termes exacts, les embeddings
   comprennent les reformulations. L'évaluation montre que la combinaison fait mieux que chacune seule.
-- **Comment sais-tu que ça marche ?** Les 27 tests vérifient chaque module, l'évaluation chiffre la
+- **Comment sais-tu que ça marche ?** Les 31 tests vérifient chaque module, l'évaluation chiffre la
   recherche, et les citations permettent de vérifier chaque réponse à la main.
 - **Pourquoi Ollama et Claude ?** Local : gratuit et privé, mais moins précis. API : meilleure
   qualité, mais payante et les documents sortent de la machine. Le reste du code ne change pas.

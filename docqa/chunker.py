@@ -1,6 +1,12 @@
-"""Découpage des pages en passages courts qui se chevauchent."""
+"""Découpage des pages en passages courts qui se chevauchent.
+
+Pour le Markdown, on découpe d'abord selon les titres (#, ##...) : chaque passage reste dans
+une seule section et retient son titre, ce qui permet de citer « fichier.md › Section ».
+"""
 
 from __future__ import annotations
+
+import re
 
 from dataclasses import asdict, dataclass
 
@@ -13,11 +19,18 @@ class Chunk:
     source: str
     page: int | None
     text: str
+    section: str | None = None
 
     @property
     def label(self) -> str:
-        """Référence lisible, par exemple « cours3.pdf, p. 12 »."""
-        return f"{self.source}, p. {self.page}" if self.page else self.source
+        """Référence lisible : « cours3.pdf, p. 12 » ou « notes.md › Tables de hachage »."""
+        label = f"{self.source}, p. {self.page}" if self.page else self.source
+        return f"{label} › {self.section}" if self.section else label
+
+    @property
+    def search_text(self) -> str:
+        """Texte indexé pour la recherche : le titre de section ajoute du contexte au passage."""
+        return f"{self.section}. {self.text}" if self.section else self.text
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -51,9 +64,26 @@ def split_text(text: str, size: int = 800, overlap: int = 150) -> list[str]:
     return pieces
 
 
+HEADING = re.compile(r"^#{1,6}\s+(.+?)\s*#*\s*$", re.MULTILINE)
+
+
+def split_sections(text: str) -> list[tuple[str | None, str]]:
+    """Coupe un texte Markdown en (titre, contenu). Le texte avant le premier titre n'a pas de titre."""
+    sections: list[tuple[str | None, str]] = []
+    title, start = None, 0
+    for match in HEADING.finditer(text):
+        sections.append((title, text[start:match.start()]))
+        title, start = match.group(1), match.end()
+    sections.append((title, text[start:]))
+    return [(t, body.strip()) for t, body in sections if body.strip()]
+
+
 def chunk_pages(pages: list[Page], size: int = 800, overlap: int = 150) -> list[Chunk]:
     chunks: list[Chunk] = []
     for page in pages:
-        for piece in split_text(page.text, size, overlap):
-            chunks.append(Chunk(len(chunks), page.source, page.page, piece))
+        is_markdown = page.source.lower().endswith((".md", ".markdown"))
+        sections = split_sections(page.text) if is_markdown else [(None, page.text)]
+        for section, body in sections:
+            for piece in split_text(body, size, overlap):
+                chunks.append(Chunk(len(chunks), page.source, page.page, piece, section))
     return chunks
