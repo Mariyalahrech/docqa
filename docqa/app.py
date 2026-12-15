@@ -6,6 +6,7 @@ import hashlib
 import tempfile
 from pathlib import Path
 
+import ollama
 import streamlit as st
 
 from docqa.answer import ask
@@ -58,6 +59,10 @@ try:
 except ConnectionError:
     st.error("Ollama ne répond pas. Lance Ollama, ou désactive la recherche par le sens.")
     st.stop()
+except ollama.ResponseError as error:
+    st.error(f"Ollama : {error.error}. Télécharge le modèle avec : `ollama pull {DEFAULT_EMBED_MODEL}`, "
+             "ou désactive la recherche par le sens.")
+    st.stop()
 
 st.write(f"**{len(files)} fichier(s)**, {len(retriever.chunks)} passages indexés.")
 question = st.text_input("Ta question", placeholder="Ex. : Quelle est la complexité du tri fusion ?")
@@ -67,6 +72,9 @@ if question:
     with st.spinner("Rédaction de la réponse..."):
         try:
             answer = ask(question, [c for c, _ in results], llm=llm)
+        except ollama.ResponseError as error:
+            st.error(f"Ollama : {error.error}. Télécharge le modèle avec : `ollama pull llama3.2`")
+            st.stop()
         except Exception as error:  # message lisible plutôt qu'une trace dans la page
             st.error(f"Le moteur de réponse a échoué : {error}")
             st.stop()
