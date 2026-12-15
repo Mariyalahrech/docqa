@@ -1,0 +1,9 @@
+Aide-mémoire Git (exemple)
+
+git init crée un nouveau dépôt. git clone copie un dépôt distant.
+git add prépare des modifications ; git commit -m "message" les enregistre.
+git branch nom crée une branche ; git switch nom change de branche.
+git merge intègre une branche dans la branche courante. En cas de conflit, on édite les
+fichiers, puis on fait git add et git commit.
+git rebase rejoue des commits sur une autre base ; on ne rebase pas une branche déjà partagée.
+git log --oneline affiche l'historique de façon compacte.

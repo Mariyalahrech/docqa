@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "docqa"
+version = "0.1.0"
+description = "Assistant RAG : pose des questions à tes documents (PDF, Markdown, texte) et obtiens des réponses avec sources."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["anthropic>=2.21", "pypdf>=5.0", "scikit-learn>=1.4"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+docqa = "docqa.cli:main"
+
+[tool.setuptools]
+packages = ["docqa"]
